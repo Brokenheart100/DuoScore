@@ -33,6 +33,7 @@
 - 步骤结果：Checkout success；Set up Flutter success（约 1 分 41 秒）；Set up Python success；Install Python test dependencies success；Resolve Flutter dependencies success；Check generated code is up to date success（约 58 秒）；Check Dart formatting success；Static analysis success；Run Flutter tests success；Run Python tests success；Build Windows release success（约 2 分钟）；Package app build success；Upload app build artifact success；全部 Post/Complete 步骤 success。
 - Artifact：`duoscore-windows-x64-app`，19,030,943 bytes，过期时间 2027-01-14T15:28:48Z。上一次同一流水线在 `457e1fb` 上的 run [52987354852](https://github.com/Brokenheart100/DuoScore/actions/runs/52987354852) 也全部 success（15:06:04–15:16:10 UTC），artifact 19,030,953 bytes。
 - 失败记录：首次 run [52985542472](https://github.com/Brokenheart100/DuoScore/actions/runs/52985542472) 在生成物检查步骤失败（修复前），其余步骤 skipped。
+- 文档提交 `dfb30f4` 触发的 CI run [52990926772](https://github.com/Brokenheart100/DuoScore/actions/runs/52990926772) 也 **success**（15:30:00–15:36:38 UTC，约 6 分 38 秒）；artifact `duoscore-windows-x64-app` 19,030,949 bytes，过期 2027-01-14T15:36:31Z。这是最新一次 `main` CI。
 
 ### CD 草稿验证（workflow_dispatch，`3820d24`，`tag=v0.8.2`，`draft=true`）
 
