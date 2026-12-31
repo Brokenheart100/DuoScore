@@ -1,0 +1,41 @@
+{
+  "cancel": "取消",
+  "close": "关闭",
+  "back": "返回",
+  "done": "完成",
+  "delete": "删除",
+  "auto": "自动",
+  "unknown": "未知",
+  "no": "否",
+  "ok": "确定",
+  "open": "打开",
+  "none": "无",
+  "pageN": "第 $page 页",
+  "problem": {
+    "clefConflict": "谱号识别结果不一致",
+    "unknownClef": "谱号未知",
+    "geometry": "符头位置与音高不符",
+    "offGrid": "符头偏离线间位置",
+    "unknownVoice": "声部未知",
+    "unknownStaff": "谱表未知",
+    "unknownMeasure": "小节未知",
+    "accidental": "变音存在歧义",
+    "shift": "八度移位不明确",
+    "tie": "延音起点待核对",
+    "ambiguousStaff": "跨谱表关系待核对",
+    "ambiguousVoice": "跨声部关系待核对",
+    "tonality": "请确认调性",
+    "unknownPitch": "音高未知",
+    "complexAlter": "重升降需校对",
+    "weak": "符头可信度偏低",
+    "layoutInk": "原谱附近没有足够空白",
+    "layoutSpace": "邻近标注或保护区占用空间",
+    "layoutLimit": "页面边界或偏移限制内无解"
+  },
+  "digit": {
+    "aboveOne": "上1点",
+    "aboveMany": "上$n点",
+    "belowOne": "下1点",
+    "belowMany": "下$n点"
+  }
+}

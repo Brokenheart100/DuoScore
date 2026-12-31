@@ -19,13 +19,19 @@ class RecognitionStore {
   final WorkspaceDatabase db;
   final void Function(int)? beforeCheckpoint;
 
-  Future<void> recover() => db.transaction(() async {
-    await (db.update(db.recognitionPages)
-          ..where((r) => r.state.isIn(['queued', 'running'])))
-        .write(const RecognitionPagesCompanion(state: Value('interrupted')));
+  /// Marks jobs and pages left in flight by a previous process as interrupted.
+  /// Returns the number of page checkpoints marked interrupted.
+  Future<int> recover() => db.transaction(() async {
+    final pages =
+        await (db.update(
+          db.recognitionPages,
+        )..where((r) => r.state.isIn(['queued', 'running']))).write(
+          const RecognitionPagesCompanion(state: Value('interrupted')),
+        );
     await (db.update(db.recognitionJobs)
           ..where((j) => j.state.equals('running')))
         .write(const RecognitionJobsCompanion(state: Value('interrupted')));
+    return pages;
   });
 
   Future<RecognitionOptions> options(String id) async {

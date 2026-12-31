@@ -60,20 +60,25 @@ List<Mark> adaptLayout({
       movable.add(group);
     }
   }
-  movable.sort((a, b) {
-    final ma = a.first, mb = b.first;
-    final staff = (ma.staff ?? 0).compareTo(mb.staff ?? 0);
-    if (staff != 0) return staff;
-    final x = ma.anchor.x.compareTo(mb.anchor.x);
-    if (x != 0) return x;
-    final y = ma.anchor.y.compareTo(mb.anchor.y);
-    return y != 0 ? y : ma.id.compareTo(mb.id);
+  final columns = voiceColumns(
+    movable,
+    (m) => byId[m.id]!,
+    independent: (m) =>
+        overrides.containsKey(m.group) ||
+        m.group.startsWith('manual/') ||
+        m.group.startsWith('single/'),
+  );
+  columns.sort((a, b) {
+    final row = (a.first.staff ?? 0).compareTo(b.first.staff ?? 0);
+    if (row != 0) return row;
+    final x = a.first.anchor.x.compareTo(b.first.anchor.x);
+    return x != 0 ? x : compareHeads(byId[a.first.id]!, byId[b.first.id]!);
   });
   // Estimate shared numeric baselines on a whole staff before placing notes.
   // Pick the closest row with the largest number of clear, unshifted digits.
   final baselines = <(int, bool, double, double), double>{};
   final singles = <int, List<Mark>>{};
-  for (final group in movable) {
+  for (final group in columns) {
     if (group.length == 1 && group.first.staff != null) {
       (singles[group.first.staff!] ??= []).add(group.first);
     }
@@ -107,7 +112,7 @@ List<Mark> adaptLayout({
     });
   }
 
-  for (final group in movable) {
+  for (final group in columns) {
     final m = group.first;
     final rule = overrides[m.group] ?? options;
     rule.validate();
@@ -125,20 +130,7 @@ List<Mark> adaptLayout({
       ..sort((a, b) => middle(a).compareTo(middle(b)));
     final preference = rule.preference;
     final upper = staff != null && system.indexOf(staff) < system.length / 2;
-    // Multiple independent voices in the same column would otherwise
-    // compete for one baseline and can read in reverse pitch order.
-    final highVoice =
-        preference == Placement.smart &&
-        rule.flip &&
-        staff != null &&
-        group.length == 1 &&
-        (singles[staff] ?? []).any(
-          (other) =>
-              (other.anchor.x - m.anchor.x).abs() < .4 * s &&
-              other.anchor.y > m.anchor.y + .35 * s,
-        );
     final firstBelow = switch (preference) {
-      Placement.smart when highVoice => false,
       Placement.above => false,
       Placement.inside when system.length > 1 => upper,
       Placement.outside when system.length > 1 => !upper,
@@ -148,6 +140,19 @@ List<Mark> adaptLayout({
     final maxX = group.map((a) => a.anchor.x).reduce(min) + rule.offset;
     final top = group.map((a) => a.head.top).reduce(min);
     final bottom = group.map((a) => a.head.bottom).reduce(max);
+    // Local reflow can leave another voice fixed. Also keep aligned marks
+    // on adjacent staves in reading order when one side runs out of room.
+    double lower = 0, upperLimit = height;
+    for (final prior in placed.values) {
+      if (prior.conflict != null ||
+          (prior.anchor.x - m.anchor.x).abs() > .55 * s) {
+        continue;
+      }
+      if (prior.anchor.y < top) lower = max(lower, prior.bounds.bottom);
+      if (prior.anchor.y > bottom) {
+        upperLimit = min(upperLimit, prior.bounds.top);
+      }
+    }
     final near = preference == Placement.close;
     final gap = rule.gap;
     var rejectedInk = 0, rejectedMarks = 0, rejectedEdge = 0, legal = 0;
@@ -156,110 +161,118 @@ List<Mark> adaptLayout({
       target,
       if (rule.shrink) ...[max(rule.minimum, target * .90), rule.minimum],
     };
-    if (minX <= maxX) {
-      final x = (minX + maxX) / 2;
-      final reach = (maxX - minX) / 2;
-      final dxs = <double>{
-        0,
-        if (reach > 0) ...[-reach / 2, reach / 2, -reach, reach],
-      };
-      for (final below in [firstBelow, if (rule.flip) !firstBelow]) {
-        final sideCost = below == firstBelow
-            ? 0.0
-            : preference == Placement.smart
-            ? 4.0
-            : 100.0;
-        if (winner != null && winner.score <= sideCost) continue;
-        final sign = below ? 1 : -1;
-        for (final u in sizes) {
-          final baseCost = sideCost + (target - u) / target * 14;
-          if (winner != null && winner.score <= baseCost) continue;
-          final shapes = [
-            for (final a in group)
-              Glyph(a.glyph.digit, (a.style['size'] as num?)?.toDouble() ?? u),
-          ];
-          if (shapes.any((g) => g.unit < rule.minimum)) {
+    final x = (minX + maxX) / 2;
+    final reach = max(0.0, (maxX - minX) / 2);
+    final dxs = <double>{
+      0,
+      if (reach > 0) ...[-reach / 2, reach / 2, -reach, reach],
+    };
+    for (final below in [firstBelow, if (rule.flip) !firstBelow]) {
+      final sideCost = below == firstBelow
+          ? 0.0
+          : preference == Placement.smart
+          ? 4.0
+          : 100.0;
+      if (winner != null && winner.score <= sideCost) continue;
+      final sign = below ? 1 : -1;
+      for (final u in sizes) {
+        final baseCost = sideCost + (target - u) / target * 14;
+        if (winner != null && winner.score <= baseCost) continue;
+        final shapes = [
+          for (final a in group)
+            Glyph(a.glyph.digit, (a.style['size'] as num?)?.toDouble() ?? u),
+        ];
+        if (shapes.any((g) => g.unit < rule.minimum)) {
+          rejectedEdge++;
+          continue;
+        }
+        final sep =
+            (m.style['gap'] as num?)?.toDouble() ?? max(.16 * u, 2 * gap + .02);
+        final block = shapes.fold(-sep, (v, g) => v + g.height + sep);
+        final axis = (.55 + shapes.first.above) * shapes.first.unit;
+        final shared = staff != null && group.length == 1 && !near
+            ? row(staff, below, s, shapes.first.unit, gap) - axis
+            : null;
+        var edge = below ? bottom + gap : top - gap - block;
+        if (!near) {
+          for (final a in group) {
+            final n = byId[a.id]!;
+            if (n.line == null) continue;
+            final staffEdge =
+                a.anchor.y + (sign * 2 - n.line! / 2) * staffSpacing(n);
+            edge = below
+                ? max(edge, staffEdge + gap)
+                : min(edge, staffEdge - gap - block);
+          }
+        }
+        final ys = <double>{
+          ?shared,
+          for (int i = 0; i <= 32; i++) edge + sign * (.15 + i * .25) * s,
+        };
+        for (final y in ys) {
+          if ((y - edge) * sign < -.00001 ||
+              y < gap ||
+              y + block + gap > height) {
             rejectedEdge++;
             continue;
           }
-          final sep =
-              (m.style['gap'] as num?)?.toDouble() ??
-              max(.16 * u, 2 * gap + .02);
-          final block = shapes.fold(-sep, (v, g) => v + g.height + sep);
-          final axis = (.55 + shapes.first.above) * shapes.first.unit;
-          final shared = staff != null && group.length == 1 && !near
-              ? row(staff, below, s, shapes.first.unit, gap) - axis
-              : null;
-          var edge = below ? bottom + gap : top - gap - block;
-          if (!near) {
-            for (final a in group) {
-              final n = byId[a.id]!;
-              if (n.line == null) continue;
-              final staffEdge =
-                  a.anchor.y + (sign * 2 - n.line! / 2) * staffSpacing(n);
-              edge = below
-                  ? max(edge, staffEdge + gap)
-                  : min(edge, staffEdge - gap - block);
-            }
+          if (y < lower + gap || y + block + gap > upperLimit) {
+            rejectedMarks++;
+            continue;
           }
-          final ys = <double>{
-            ?shared,
-            for (int i = 0; i <= 32; i++) edge + sign * (.15 + i * .25) * s,
-          };
-          for (final y in ys) {
-            if ((y - edge) * sign < -.00001 ||
-                y < gap ||
-                y + block + gap > height) {
-              rejectedEdge++;
-              continue;
-            }
-            final distance = (below ? y - bottom : top - y - block) / s;
-            if (distance > 12) {
-              rejectedEdge++;
-              continue;
-            }
-            final alignment = shared == null
-                ? 0.0
-                : min(5.0, (y - shared).abs() / s) *
-                      (preference == Placement.aligned ? 12 : 2);
-            final cost = baseCost + distance * (near ? 1.4 : .42) + alignment;
-            if (winner != null && cost >= winner.score) continue;
-            candidate:
-            for (final dx in dxs) {
-              final score = cost + dx.abs() / s * 2;
-              if (winner != null && score >= winner.score) continue;
-              final boxes = <Bounds>[];
-              double cursor = y;
-              for (final shape in shapes) {
-                final b = Bounds(
-                  x + dx - shape.axis,
-                  cursor,
-                  shape.width,
-                  shape.height,
-                );
-                if (b.left < gap || b.right + gap > width) {
-                  rejectedEdge++;
-                  continue candidate;
-                }
-                if (ink.touches(b, gap)) {
-                  rejectedInk++;
-                  continue candidate;
-                }
-                if (fixed.touches(b, gap)) {
-                  rejectedMarks++;
-                  continue candidate;
-                }
-                boxes.add(b);
-                cursor += shape.height + sep;
-              }
-              legal++;
-              winner = (
-                score: score,
-                side: below ? 'below' : 'above',
-                boxes: boxes,
-                shapes: shapes,
+          final distance = (below ? y - bottom : top - y - block) / s;
+          if (distance > 12) {
+            rejectedEdge++;
+            continue;
+          }
+          final alignment = shared == null
+              ? 0.0
+              : min(5.0, (y - shared).abs() / s) *
+                    (preference == Placement.aligned ? 12 : 2);
+          final cost = baseCost + distance * (near ? 1.4 : .42) + alignment;
+          if (winner != null && cost >= winner.score) continue;
+          candidate:
+          for (final dx in dxs) {
+            final score = cost + dx.abs() / s * 2;
+            if (winner != null && score >= winner.score) continue;
+            final boxes = <Bounds>[];
+            double cursor = y;
+            for (final (i, shape) in shapes.indexed) {
+              // Staggered heads may not share a legal x. Keep each mark
+              // inside its horizontal limit while preserving vertical order.
+              final anchor = group[i].anchor.x;
+              final axisX = (x + dx).clamp(
+                anchor - rule.offset,
+                anchor + rule.offset,
               );
+              final b = Bounds(
+                axisX - shape.axis,
+                cursor,
+                shape.width,
+                shape.height,
+              );
+              if (b.left < gap || b.right + gap > width) {
+                rejectedEdge++;
+                continue candidate;
+              }
+              if (ink.touches(b, gap)) {
+                rejectedInk++;
+                continue candidate;
+              }
+              if (fixed.touches(b, gap)) {
+                rejectedMarks++;
+                continue candidate;
+              }
+              boxes.add(b);
+              cursor += shape.height + sep;
             }
+            legal++;
+            winner = (
+              score: score,
+              side: below ? 'below' : 'above',
+              boxes: boxes,
+              shapes: shapes,
+            );
           }
         }
       }

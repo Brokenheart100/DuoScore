@@ -1,0 +1,20 @@
+{
+  "resizeWindow": "请放大窗口",
+  "unarchivedTitle": "发现未归档的本机修改",
+  "unarchivedBody": "$name 的本机修订为 $localRevision，工程文件为修订 $archiveRevision。另开副本会保留这两个版本。",
+  "keepLocal": "继续本机版本",
+  "openCopy": "另开工程副本",
+  "pickerFailed": "无法打开文件选择器。",
+  "closeErrorTip": "关闭提示",
+  "startupFailed": "启动失败，请检查工作区版本、本机存储权限及 PDFium 安装。",
+  "filePicker": {
+    "pdfOrProject": "PDF 乐谱与 DuoScore 工程",
+    "project": "DuoScore 工程",
+    "pdfDocument": "PDF 文档",
+    "pdf": "PDF"
+  },
+  "errors": {
+    "missingWorkspace": "缺少工作区配置",
+    "duplicateFile": "同名文件已存在，请指定带 .$ext 扩展名的文件名。"
+  }
+}

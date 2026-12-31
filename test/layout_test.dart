@@ -144,8 +144,9 @@ void main() {
       height: 240,
       options: options,
     );
-    expect(result.first.side, 'above');
-    expect(result.last.side, 'below');
+    expect(result.first.side, result.last.side);
+    expect(result.first.group, isNot(result.last.group));
+    expect(result.first.bounds.bottom, lessThan(result.last.bounds.top));
   });
   test('P5.5 real v4 database migrates with backup and stable marks', () async {
     final d = await Directory.systemTemp.createTemp();

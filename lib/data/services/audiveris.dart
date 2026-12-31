@@ -135,7 +135,7 @@ class Audiveris implements PageEngine {
       'jdk': await digest(release),
       'adapter': await digest(adapter),
       'renderer': await digest(File(_script)),
-      'parser': 2,
+      'parser': 3,
     };
     identity = fingerprint(manifest);
     await work.create(recursive: true);

@@ -30,7 +30,7 @@ class Pitch {
 enum Singing { fixed, movable, custom }
 
 enum Problem {
-  clefConflict('谱号与 PDF 字形冲突'),
+  clefConflict('谱号识别结果不一致'),
   unknownClef('谱号未知'),
   geometry('符头位置与音高不符'),
   offGrid('符头偏离线间位置'),

@@ -1,0 +1,18 @@
+{
+  "menuTooltip": "Save project and export PDF",
+  "saveProject": "Save project",
+  "saveProjectAs": "Save project as…",
+  "exportPdf": "Export PDF…",
+  "saved": "Revision $revision written to project file · $file",
+  "exported": "Exported $pages pages · $file",
+  "exportFileName": "$name-numbered",
+  "writeFailed": "Write failed. Check whether the file is in use, the folder permissions, and available disk space.",
+  "preflightTitle": "Pre-export check · $pages pages need attention",
+  "preflightBody": "All original pages are kept; only currently visible annotations are exported. Unrecognized pages keep their original score.",
+  "backToEdit": "Back to edit",
+  "continueCurrent": "Continue with current content",
+  "previewTitle": "Export preview　Revision $revision · $count annotations",
+  "previousPage": "Previous page",
+  "nextPage": "Next page",
+  "exportPdfAction": "Export PDF"
+}

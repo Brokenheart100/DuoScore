@@ -3,12 +3,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/providers.dart';
 import '../../../data/database/music_store.dart';
 import '../../../data/repositories/editor.dart';
 import '../../../domain/engines/layout/annotations.dart';
 import '../../../domain/models/music.dart';
 import '../../../domain/recognition.dart';
 import '../../../domain/use_cases/edit_marks.dart';
+import '../../../i18n/translations.g.dart';
 import '../../style.dart';
 import 'edit_model.dart';
 import 'annotation_model.dart';
@@ -22,26 +24,29 @@ Future<String?> askValue(
   var value = initial;
   return showDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: TextFormField(
-        autofocus: true,
-        initialValue: initial,
-        decoration: InputDecoration(helperText: hint),
-        onChanged: (v) => value = v,
-        onFieldSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('取消'),
+    builder: (ctx) {
+      final t = ctx.t;
+      return AlertDialog(
+        title: Text(title),
+        content: TextFormField(
+          autofocus: true,
+          initialValue: initial,
+          decoration: InputDecoration(helperText: hint),
+          onChanged: (v) => value = v,
+          onFieldSubmitted: (v) => Navigator.pop(ctx, v.trim()),
         ),
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx, value.trim()),
-          child: const Text('确定'),
-        ),
-      ],
-    ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(t.common.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, value.trim()),
+            child: Text(t.common.ok),
+          ),
+        ],
+      );
+    },
   );
 }
 
@@ -51,61 +56,84 @@ Future<void> previewMerge(
   int page,
   String batch,
 ) async {
+  final log = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(logProvider);
   try {
     final v = await editor.preview(page, batch);
     if (!context.mounted) return;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('合并预览 · 第 $page 页'),
-        content: SizedBox(
-          width: 480,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '自动迁移 ${v.bound} 项　待确认 ${v.pending} 项',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: teal,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text('确认后切换识别批次。待确认项可在编辑面板找回或改绑。'),
-                const Divider(),
-                for (final r in v.edits.entries)
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      '谱表 ${r.value["old"]["staff"]} · 小节 ${r.value["old"]["measure"]} · ${r.value["mark"]?["pitch"] ?? "待校对"}',
-                    ),
-                    subtitle: Text(
-                      '${r.key} → ${v.plan.matched[r.key] ?? r.value["reason"]}',
+      builder: (ctx) {
+        final t = ctx.t;
+        final p = ctx.colors;
+        return AlertDialog(
+          title: Text(t.editor.merge.title(page: page)),
+          content: SizedBox(
+            width: 480,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t.editor.merge.summary(bound: v.bound, pending: v.pending),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: p.teal,
                     ),
                   ),
-              ],
+                  const SizedBox(height: 8),
+                  Text(t.editor.merge.notice),
+                  const Divider(),
+                  for (final r in v.edits.entries)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        t.editor.merge.row(
+                          staff: r.value["old"]["staff"],
+                          measure: r.value["old"]["measure"],
+                          pitch:
+                              r.value["mark"]?["pitch"] ??
+                              t.editor.merge.pendingPitch,
+                        ),
+                      ),
+                      subtitle: Text(
+                        '${r.key} → ${v.plan.matched[r.key] ?? _reasonLabel(r.value["reason"] as String?, t)}',
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('确认合并'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t.common.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(t.editor.merge.confirm),
+            ),
+          ],
+        );
+      },
     );
     if (ok == true) await editor.confirm(v);
-  } catch (e) {
+  } catch (e, st) {
+    log.warning(
+      'editor.merge_failed',
+      '合并预览或确认失败',
+      data: {'page': page, 'batch': batch},
+      error: e,
+      stackTrace: st,
+    );
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('未合并 · $e')));
+      final t = context.t;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(t.editor.merge.failed(error: e))));
     }
   }
 }
@@ -136,6 +164,8 @@ class _EditPanelState extends ConsumerState<EditPanel> {
   StyleScope scope = StyleScope.note;
   @override
   Widget build(BuildContext context) {
+    final p = context.colors;
+    final t = context.t;
     final k = widget.page, model = widget.model, rows = widget.rows;
     final first = rows.firstOrNull;
     final sheet = ref.watch(sheetProvider((k.workspace, k.page))).value;
@@ -186,7 +216,7 @@ class _EditPanelState extends ConsumerState<EditPanel> {
       final v = double.tryParse(s);
       if (v == null || !v.isFinite || v < min || v > max) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('数值超出可用范围')));
+            .showSnackBar(SnackBar(content: Text(t.editor.panel.outOfRange)));
         return;
       }
       style({field: v});
@@ -205,7 +235,7 @@ class _EditPanelState extends ConsumerState<EditPanel> {
       padding: const EdgeInsets.only(top: 14, bottom: 6),
       child: Text(
         text,
-        style: const TextStyle(fontWeight: FontWeight.w600, color: ink),
+        style: TextStyle(fontWeight: FontWeight.w600, color: p.ink),
       ),
     );
     Widget menu<T>(
@@ -226,16 +256,16 @@ class _EditPanelState extends ConsumerState<EditPanel> {
           children: [
             Text(
               label,
-              style: const TextStyle(color: teal, fontWeight: FontWeight.w600),
+              style: TextStyle(color: p.teal, fontWeight: FontWeight.w600),
             ),
-            const Icon(Icons.expand_more, size: 16, color: teal),
+            Icon(Icons.expand_more, size: 16, color: p.teal),
           ],
         ),
       ),
     );
     final currentColor = first?.color(widget.palette) ?? 0xff155bb1;
     return Material(
-      color: paper,
+      color: p.paper,
       child: Column(
         children: [
           Row(
@@ -243,26 +273,26 @@ class _EditPanelState extends ConsumerState<EditPanel> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  '编辑 · 已选 ${rows.length}',
+                  t.editor.panel.title(count: rows.length),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
               IconButton(
-                tooltip: '撤销',
+                tooltip: t.editor.panel.undo,
                 onPressed: editor.history.canUndo
                     ? () => submit(editor.history.undo)
                     : null,
                 icon: const Icon(Icons.undo, size: 19),
               ),
               IconButton(
-                tooltip: '重做',
+                tooltip: t.editor.panel.redo,
                 onPressed: editor.history.canRedo
                     ? () => submit(editor.history.redo)
                     : null,
                 icon: const Icon(Icons.redo, size: 19),
               ),
               IconButton(
-                tooltip: '结束编辑',
+                tooltip: t.editor.panel.finish,
                 onPressed: widget.close,
                 icon: const Icon(Icons.close, size: 18),
               ),
@@ -273,20 +303,22 @@ class _EditPanelState extends ConsumerState<EditPanel> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 22),
               children: [
-                if (check.hasError) const Text('冲突检查未完成，请重新打开编辑器'),
+                if (check.hasError) Text(t.editor.panel.checkFailed),
                 if (warnings.isNotEmpty)
                   Text(
-                    '${warnings.length} 处可能重叠或越界，已保留位置',
-                    style: const TextStyle(color: Colors.deepOrange),
+                    t.editor.panel.warnings(count: warnings.length),
+                    style: TextStyle(color: p.warning),
                   ),
                 Row(
                   children: [
                     button(
-                      model.adding ? '取消补漏' : '补漏',
+                      model.adding
+                          ? t.editor.panel.cancelAdd
+                          : t.editor.panel.addMissing,
                       () => setState(() => model.adding = !model.adding),
                     ),
                     const Spacer(),
-                    const Text('吸附'),
+                    Text(t.editor.panel.snap),
                     Switch(
                       value: model.snap,
                       onChanged: (v) => setState(() => model.snap = v),
@@ -295,12 +327,12 @@ class _EditPanelState extends ConsumerState<EditPanel> {
                 ),
                 Text(
                   model.adding
-                      ? '点击遗漏的符头并输入实际音高。'
-                      : '拖动空白处框选，Ctrl 加选。按住空格拖动平移。',
-                  style: const TextStyle(fontSize: 12, color: muted),
+                      ? t.editor.panel.addHint
+                      : t.editor.panel.selectHint,
+                  style: TextStyle(fontSize: 12, color: p.muted),
                 ),
                 if (pending.isNotEmpty) ...[
-                  section('待确认修改 · ${pending.length}'),
+                  section(t.editor.pending.section(count: pending.length)),
                   for (final r in pending)
                     Builder(
                       builder: (_) {
@@ -309,30 +341,37 @@ class _EditPanelState extends ConsumerState<EditPanel> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '第 ${r.number} 页 · ${d["mark"]?["pitch"] ?? "未知"} · ${d["reason"] ?? "待核对"}',
-                            ),
-                            Text(
-                              '原位置 (${d["old"]["x"]}, ${d["old"]["y"]})',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: muted,
+                              t.editor.pending.item(
+                                page: r.number,
+                                pitch: d["mark"]?["pitch"] ?? t.common.unknown,
+                                reason: _reasonLabel(d["reason"] as String?, t),
                               ),
                             ),
+                            Text(
+                              t.editor.pending.original(
+                                x: d["old"]["x"],
+                                y: d["old"]["y"],
+                              ),
+                              style: TextStyle(fontSize: 12, color: p.muted),
+                            ),
                             if (r.number != k.page)
-                              button('前往原页', () => widget.turn(r.number - 1))
+                              button(
+                                t.editor.pending.goToPage,
+                                () => widget.turn(r.number - 1),
+                              )
                             else
                               Wrap(
                                 spacing: 6,
                                 children: [
                                   button(
-                                    '独立找回',
+                                    t.editor.pending.recover,
                                     () => submit(
                                       () =>
                                           editor.resolve(k, r, discard: false),
                                     ),
                                   ),
                                   button(
-                                    '改绑所选',
+                                    t.editor.pending.rebind,
                                     rows.length != 1
                                         ? null
                                         : () => submit(
@@ -344,20 +383,24 @@ class _EditPanelState extends ConsumerState<EditPanel> {
                                             ),
                                           ),
                                   ),
-                                  button('放弃', () async {
+                                  button(t.editor.pending.discard, () async {
                                     final yes = await showDialog<bool>(
                                       context: context,
                                       builder: (ctx) => AlertDialog(
-                                        title: const Text('放弃这项修改？'),
+                                        title: Text(
+                                          t.editor.pending.discardTitle,
+                                        ),
                                         actions: [
                                           TextButton(
                                             onPressed: () => Navigator.pop(ctx),
-                                            child: const Text('取消'),
+                                            child: Text(t.common.cancel),
                                           ),
                                           FilledButton(
                                             onPressed: () =>
                                                 Navigator.pop(ctx, true),
-                                            child: const Text('确认放弃'),
+                                            child: Text(
+                                              t.editor.pending.confirmDiscard,
+                                            ),
                                           ),
                                         ],
                                       ),
@@ -378,63 +421,77 @@ class _EditPanelState extends ConsumerState<EditPanel> {
                 ],
                 if (first != null) ...[
                   section(
-                    '${first.pitch}  →  ${first.glyph.digit.description}   ·   谱表 ${first.staff ?? "?"} / 小节 ${first.bar ?? "?"}',
+                    t.editor.panel.selection(
+                      pitch: first.pitch,
+                      digit: _digitLabel(first.glyph.digit, t),
+                      staff: first.staff ?? '?',
+                      bar: first.bar ?? '?',
+                    ),
                   ),
                   Text(
-                    '第 ${k.page} 页 · ${first.locked
-                        ? "已锁定"
-                        : first.manual
-                        ? "人工定位"
-                        : patch != null
-                        ? "人工覆盖"
-                        : "自动标注"}',
-                    style: const TextStyle(fontSize: 12, color: muted),
+                    t.editor.panel.status(
+                      page: k.page,
+                      state: first.locked
+                          ? t.editor.panel.state.locked
+                          : first.manual
+                          ? t.editor.panel.state.manual
+                          : patch != null
+                          ? t.editor.panel.state.overridden
+                          : t.editor.panel.state.auto,
+                    ),
+                    style: TextStyle(fontSize: 12, color: p.muted),
                   ),
                   if (rows.any((m) => m.mismatch))
-                    const Text(
-                      '锁定内容与当前音乐结果不同',
-                      style: TextStyle(color: Colors.deepOrange),
+                    Text(
+                      t.editor.panel.mismatch,
+                      style: TextStyle(color: p.warning),
                     ),
                   Wrap(
                     spacing: 5,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       button(
-                        frozen ? '解锁' : '锁定',
+                        frozen ? t.editor.panel.unlock : t.editor.panel.lock,
                         () => action(
                           frozen ? ToolAction.unlock : ToolAction.lock,
                         ),
                       ),
                       button(
-                        '删除',
+                        t.common.delete,
                         frozen ? null : () => action(ToolAction.delete),
                       ),
                       button(
-                        '自动位置',
+                        t.editor.panel.autoPosition,
                         frozen ? null : () => action(ToolAction.restore),
                       ),
                       if (!frozen) ...[
                         if (group.length > 1)
-                          button('选择整组', () => model.selectSet(group)),
-                        menu('数字', {
+                          button(
+                            t.editor.panel.selectGroup,
+                            () => model.selectSet(group),
+                          ),
+                        menu(t.editor.panel.number, {
                           for (int i = 1; i <= 7; i++) i: '$i',
                         }, (v) => change({'number': v})),
-                        menu('八度点', {
+                        menu(t.editor.panel.dots, {
                           for (int i = -4; i <= 4; i++)
                             i: i == 0
-                                ? '无点'
+                                ? t.editor.panel.dotNone
                                 : i > 0
-                                ? '上 $i 点'
-                                : '下 ${-i} 点',
+                                ? t.editor.panel.dotUp(count: i)
+                                : t.editor.panel.dotDown(count: -i),
                         }, (v) => change({'dots': v})),
-                        menu('演奏手', const {
-                          'left': '左手',
-                          'right': '右手',
-                          'auto': '自动',
+                        menu(t.editor.panel.hand, {
+                          'left': t.editor.panel.handLeft,
+                          'right': t.editor.panel.handRight,
+                          'auto': t.common.auto,
                         }, (v) => change({'hand': v == 'auto' ? null : v})),
-                        button('恢复唱名', () => action(ToolAction.clearDigit)),
                         button(
-                          '升八度',
+                          t.editor.panel.restoreDigit,
+                          () => action(ToolAction.clearDigit),
+                        ),
+                        button(
+                          t.editor.panel.octaveUp,
                           rows.length == 1
                               ? () => submit(() async {
                                   final p = await MusicStore(editor.db).open(k);
@@ -451,7 +508,7 @@ class _EditPanelState extends ConsumerState<EditPanel> {
                               : null,
                         ),
                         button(
-                          '降八度',
+                          t.editor.panel.octaveDown,
                           rows.length == 1
                               ? () => submit(() async {
                                   final p = await MusicStore(editor.db).open(k);
@@ -471,17 +528,17 @@ class _EditPanelState extends ConsumerState<EditPanel> {
                     ],
                   ),
                   if (!frozen) ...[
-                    section('位置与分组'),
+                    section(t.editor.panel.positionGroup),
                     Wrap(
                       spacing: 5,
                       children: [
-                        for (final e in const {
-                          ToolAction.alignY: '水平对齐',
-                          ToolAction.alignX: '垂直对齐',
-                          ToolAction.spaceX: '横向等距',
-                          ToolAction.spaceY: '纵向等距',
-                          ToolAction.merge: '合并组',
-                          ToolAction.split: '拆分组',
+                        for (final e in {
+                          ToolAction.alignY: t.editor.panel.alignY,
+                          ToolAction.alignX: t.editor.panel.alignX,
+                          ToolAction.spaceX: t.editor.panel.spaceX,
+                          ToolAction.spaceY: t.editor.panel.spaceY,
+                          ToolAction.merge: t.editor.panel.merge,
+                          ToolAction.split: t.editor.panel.split,
                         }.entries)
                           button(
                             e.value,
@@ -493,10 +550,11 @@ class _EditPanelState extends ConsumerState<EditPanel> {
                     ),
                     Row(
                       children: [
-                        section('样式范围'),
+                        section(t.editor.style.scope),
                         const Spacer(),
-                        menu(scope.label, {
-                          for (final s in StyleScope.values) s: s.label,
+                        menu(_scopeLabel(scope, t), {
+                          for (final s in StyleScope.values)
+                            s: _scopeLabel(s, t),
                         }, (s) => setState(() => scope = s)),
                       ],
                     ),
@@ -509,16 +567,24 @@ class _EditPanelState extends ConsumerState<EditPanel> {
                         }, (v) => style({'font': v})),
                         button(
                           '${first.glyph.unit.toStringAsFixed(1)} pt',
-                          () => number('字号', 'size', first.glyph.unit, 3, 96),
+                          () => number(
+                            t.editor.style.fontSize,
+                            'size',
+                            first.glyph.unit,
+                            3,
+                            96,
+                          ),
                         ),
                         button(
-                          st['bold'] == true ? '常规' : '加粗',
+                          st['bold'] == true
+                              ? t.editor.style.regular
+                              : t.editor.style.bold,
                           () => style({'bold': st['bold'] != true}),
                         ),
                         button(
-                          '透明度',
+                          t.editor.style.opacity,
                           () => number(
-                            '不透明度',
+                            t.editor.style.opacityTitle,
                             'opacity',
                             st['opacity'] ?? 1.0,
                             .05,
@@ -526,8 +592,14 @@ class _EditPanelState extends ConsumerState<EditPanel> {
                           ),
                         ),
                         button(
-                          '组内间距',
-                          () => number('组内间距', 'gap', st['gap'] ?? 1.0, 0, 24),
+                          t.editor.style.gap,
+                          () => number(
+                            t.editor.style.gap,
+                            'gap',
+                            st['gap'] ?? 1.0,
+                            0,
+                            24,
+                          ),
                         ),
                       ],
                     ),
@@ -563,15 +635,15 @@ class _EditPanelState extends ConsumerState<EditPanel> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         menu(
-                          '恢复继承',
-                          const {
-                            'color': '颜色',
-                            'size': '字号',
-                            'font': '字体',
-                            'bold': '粗细',
-                            'opacity': '透明度',
-                            'gap': '组内间距',
-                            'all': '全部样式',
+                          t.editor.style.inherit,
+                          {
+                            'color': t.editor.style.field.color,
+                            'size': t.editor.style.field.size,
+                            'font': t.editor.style.field.font,
+                            'bold': t.editor.style.field.bold,
+                            'opacity': t.editor.style.field.opacity,
+                            'gap': t.editor.style.field.gap,
+                            'all': t.editor.style.field.all,
                           },
                           (v) {
                             if (v == 'all') {
@@ -589,8 +661,12 @@ class _EditPanelState extends ConsumerState<EditPanel> {
                             }
                           },
                         ),
-                        button('保存预设', () async {
-                          final name = await askValue(context, '预设名称', '');
+                        button(t.editor.style.savePreset, () async {
+                          final name = await askValue(
+                            context,
+                            t.editor.style.presetName,
+                            '',
+                          );
                           if (name != null) {
                             await submit(
                               () => editor.preset(k, name, {
@@ -605,9 +681,10 @@ class _EditPanelState extends ConsumerState<EditPanel> {
                           }
                         }),
                         if (presets.isNotEmpty)
-                          menu('套用预设', {
-                            for (final p in presets) p: p.substring(7),
-                          }, (p) => style(layers[p]!)),
+                          menu(t.editor.style.applyPreset, {
+                            for (final preset in presets)
+                              preset: preset.substring(7),
+                          }, (preset) => style(layers[preset]!)),
                       ],
                     ),
                   ],
@@ -619,4 +696,32 @@ class _EditPanelState extends ConsumerState<EditPanel> {
       ),
     );
   }
+}
+
+String _scopeLabel(StyleScope scope, Translations t) => switch (scope) {
+  StyleScope.defaults => t.editor.style.scopeName.defaults,
+  StyleScope.project => t.editor.style.scopeName.project,
+  StyleScope.page => t.editor.style.scopeName.page,
+  StyleScope.staff => t.editor.style.scopeName.staff,
+  StyleScope.measure => t.editor.style.scopeName.measure,
+  StyleScope.group => t.editor.style.scopeName.group,
+  StyleScope.note => t.editor.style.scopeName.note,
+};
+
+String _digitLabel(Digit digit, Translations t) {
+  if (digit.dots == 0) return digit.symbol;
+  return digit.dots > 0
+      ? t.editor.panel.digit.up(symbol: digit.symbol, count: digit.dots)
+      : t.editor.panel.digit.down(symbol: digit.symbol, count: -digit.dots);
+}
+
+String _reasonLabel(String? reason, Translations t) {
+  if (reason == null) return t.editor.pending.defaultReason;
+  return switch (reason) {
+    '符头消失或谱表、小节已变' => t.editor.reason.noteGone,
+    '近邻歧义' => t.editor.reason.neighbor,
+    '音高或声部改变' => t.editor.reason.musicChanged,
+    '和弦拆分或合并' => t.editor.reason.chordChanged,
+    _ => reason,
+  };
 }

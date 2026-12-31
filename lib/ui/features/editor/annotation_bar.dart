@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../../data/database/annotation_store.dart';
 import '../../../domain/engines/layout/annotations.dart';
+import '../../../i18n/translations.g.dart';
+import '../../labels.dart';
 import '../../style.dart';
 import 'annotation_model.dart';
 
-const _names = {
-  Palette.staff: '谱表配色',
-  Palette.hand: '演奏手配色',
-  Palette.mono: '单色',
+Map<Palette, String> _names(Translations t) => {
+  Palette.staff: t.reader.annotations.paletteStaff,
+  Palette.hand: t.reader.annotations.paletteHand,
+  Palette.mono: t.reader.annotations.paletteMono,
 };
 
 class AnnotationBar extends StatelessWidget {
@@ -31,6 +33,7 @@ class AnnotationBar extends StatelessWidget {
   final ValueChanged<Concern> locate;
 
   Future<void> showIssues(BuildContext context) async {
+    final t = context.t;
     final conflicts = issues
         .where((i) => i.problem.name.startsWith('layout'))
         .toList();
@@ -41,7 +44,7 @@ class AnnotationBar extends StatelessWidget {
         builder: (ctx, update) {
           final entries = onlyConflicts ? conflicts : issues;
           return AlertDialog(
-            title: const Text('全谱疑点'),
+            title: Text(t.reader.annotations.allIssuesTitle),
             content: SizedBox(
               width: 420,
               height: 380,
@@ -49,7 +52,11 @@ class AnnotationBar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   FilterChip(
-                    label: Text('只看排版冲突 · ${conflicts.length}'),
+                    label: Text(
+                      t.reader.annotations.onlyConflicts(
+                        count: conflicts.length,
+                      ),
+                    ),
                     selected: onlyConflicts,
                     onSelected: conflicts.isEmpty
                         ? null
@@ -63,9 +70,12 @@ class AnnotationBar extends StatelessWidget {
                         final item = entries[index];
                         return ListTile(
                           selected: item == model.issue,
-                          title: Text(item.problem.label),
+                          title: Text(problemLabel(item.problem, t)),
                           subtitle: Text(
-                            '第 ${item.key.page} 页 · 符头 ${item.uid}',
+                            t.reader.annotations.issueLocation(
+                              page: item.key.page,
+                              uid: item.uid,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -84,7 +94,7 @@ class AnnotationBar extends StatelessWidget {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('关闭'),
+                child: Text(t.common.close),
               ),
             ],
           );
@@ -100,8 +110,11 @@ class AnnotationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.colors;
+    final t = context.t;
     final all = sheet?.marks ?? const <Mark>[];
     final palette = sheet?.palette ?? Palette.staff;
+    final names = _names(t);
     final row = all
         .where((m) => m.aliases.contains(model.selected))
         .firstOrNull;
@@ -109,38 +122,57 @@ class AnnotationBar extends StatelessWidget {
     final visible = model.visible(all);
     final conflicts = all.where((m) => m.conflict != null).length;
     Widget filter(
-      String title,
+      String tooltip,
+      String allLabel,
+      String Function(int) valueLabel,
       int? value,
       Iterable<int> values,
       ValueChanged<int?> select,
     ) {
       final options = values.toSet().toList()..sort();
       return PopupMenuButton<int>(
-        tooltip: '筛选$title',
+        tooltip: tooltip,
         initialValue: value ?? -1,
         onSelected: (v) => select(v == -1 ? null : v),
         itemBuilder: (_) => [
-          PopupMenuItem(value: -1, child: Text('全部$title')),
+          PopupMenuItem(value: -1, child: Text(allLabel)),
           for (final v in options)
-            PopupMenuItem(value: v, child: Text('$title $v')),
+            PopupMenuItem(value: v, child: Text(valueLabel(v))),
         ],
-        child: _Menu(value == null ? '全部$title' : '$title $value'),
+        child: _Menu(value == null ? allLabel : valueLabel(value)),
       );
     }
 
     final info = failed
-        ? '标注读取失败，请重新打开'
+        ? t.reader.annotations.loadFailed
         : model.hidden
-        ? '原谱对照中'
+        ? t.reader.annotations.comparing
         : issue != null
-        ? '第 ${issue.key.page} 页 · ${issue.problem.label}'
+        ? t.reader.annotations.issueStatus(
+            page: issue.key.page,
+            label: problemLabel(issue.problem, t),
+          )
         : row != null
-        ? '${row.pitch}  →  ${row.glyph.digit.description}    谱表 ${row.staff ?? "?"} · 小节 ${row.bar ?? "?"}'
+        ? t.reader.annotations.rowStatus(
+            pitch: row.pitch,
+            digit: digitLabel(row.glyph.digit, t),
+            staff: row.staff ?? '?',
+            bar: row.bar ?? '?',
+          )
         : sheet?.job == null
-        ? '识别乐谱后显示简谱'
-        : '本页 ${visible.length} / ${all.length} 个标注${conflicts > 0 ? " · 冲突 $conflicts" : ""}';
+        ? t.reader.annotations.recognizeHint
+        : conflicts > 0
+        ? t.reader.annotations.pageMarksConflicts(
+            visible: visible.length,
+            total: all.length,
+            conflicts: conflicts,
+          )
+        : t.reader.annotations.pageMarks(
+            visible: visible.length,
+            total: all.length,
+          );
     return Material(
-      color: paper,
+      color: p.paper,
       child: LayoutBuilder(
         builder: (context, box) {
           final compact = box.maxWidth < 860;
@@ -148,7 +180,7 @@ class AnnotationBar extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Tooltip(
-                message: '按住对照原谱 (V)',
+                message: t.reader.annotations.holdCompare,
                 child: Listener(
                   onPointerDown: (_) => model.compare(true),
                   onPointerUp: (_) => model.compare(false),
@@ -167,13 +199,13 @@ class AnnotationBar extends StatelessWidget {
                                 ? Icons.visibility_off_outlined
                                 : Icons.visibility_outlined,
                             size: 18,
-                            color: teal,
+                            color: p.teal,
                           ),
                           const SizedBox(width: 6),
-                          const Text(
-                            '原谱',
+                          Text(
+                            t.reader.annotations.original,
                             style: TextStyle(
-                              color: teal,
+                              color: p.teal,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -186,29 +218,33 @@ class AnnotationBar extends StatelessWidget {
               TextButton.icon(
                 onPressed: configure,
                 icon: const Icon(Icons.auto_awesome_outlined, size: 17),
-                label: const Text('排版'),
+                label: Text(t.reader.annotations.layout),
               ),
               filter(
-                '谱表',
+                t.reader.annotations.filterStaff,
+                t.reader.annotations.allStaff,
+                (v) => t.reader.annotations.staffValue(value: v),
                 model.staff,
                 all.map((m) => m.staff).whereType<int>(),
                 (v) => model.filter(staff: v, voice: model.voice),
               ),
               filter(
-                '声部',
+                t.reader.annotations.filterVoice,
+                t.reader.annotations.allVoice,
+                (v) => t.reader.annotations.voiceValue(value: v),
                 model.voice,
                 all.expand((m) => m.voices),
                 (v) => model.filter(staff: model.staff, voice: v),
               ),
               PopupMenuButton<Palette>(
-                tooltip: '标注配色',
+                tooltip: t.reader.annotations.paletteTooltip,
                 initialValue: palette,
                 onSelected: changeColor,
                 itemBuilder: (_) => [
-                  for (final e in _names.entries)
+                  for (final e in names.entries)
                     PopupMenuItem(value: e.key, child: Text(e.value)),
                 ],
-                child: _Menu(_names[palette]!),
+                child: _Menu(names[palette]!),
               ),
             ],
           );
@@ -216,7 +252,7 @@ class AnnotationBar extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                tooltip: '上一处疑点 (Shift+F3)',
+                tooltip: t.reader.annotations.previousIssue,
                 onPressed: issues.isEmpty ? null : () => jump(-1),
                 icon: const Icon(Icons.keyboard_arrow_up),
               ),
@@ -225,23 +261,34 @@ class AnnotationBar extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Text(
-                    '疑点 ${issue == null ? "" : "${issues.indexOf(issue) + 1}/"}${issues.length}',
+                    issue == null
+                        ? t.reader.annotations.issueCount(total: issues.length)
+                        : t.reader.annotations.issueCounter(
+                            current: issues.indexOf(issue) + 1,
+                            total: issues.length,
+                          ),
                     style: TextStyle(
-                      color: issues.isEmpty ? muted : const Color(0xffa34418),
+                      color: issues.isEmpty ? p.muted : p.warning,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
               ),
               IconButton(
-                tooltip: '下一处疑点 (F3)',
+                tooltip: t.reader.annotations.nextIssue,
                 onPressed: issues.isEmpty ? null : () => jump(1),
                 icon: const Icon(Icons.keyboard_arrow_down),
               ),
               if (row?.conflict != null)
-                TextButton(onPressed: configure, child: const Text('调整排版'))
+                TextButton(
+                  onPressed: configure,
+                  child: Text(t.reader.annotations.adjustLayout),
+                )
               else
-                TextButton(onPressed: review, child: const Text('校对所选')),
+                TextButton(
+                  onPressed: review,
+                  child: Text(t.reader.annotations.reviewSelected),
+                ),
               const SizedBox(width: 6),
             ],
           );
@@ -253,12 +300,12 @@ class AnnotationBar extends StatelessWidget {
               maxLines: 1,
               style: TextStyle(
                 fontSize: 13,
-                color: issue == null ? muted : ink,
+                color: issue == null ? p.muted : p.ink,
               ),
             ),
           );
           return DefaultTextStyle.merge(
-            style: const TextStyle(fontSize: 13, color: ink),
+            style: TextStyle(fontSize: 13, color: p.ink),
             child: compact
                 ? SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -289,7 +336,7 @@ class _Menu extends StatelessWidget {
       children: [
         Text(text),
         const SizedBox(width: 3),
-        const Icon(Icons.expand_more, size: 16, color: muted),
+        Icon(Icons.expand_more, size: 16, color: context.colors.muted),
       ],
     ),
   );

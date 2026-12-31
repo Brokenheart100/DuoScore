@@ -1,0 +1,10 @@
+{
+  "heroTitle": "Open a score",
+  "heroBody": "Supports PDF, .duoscore projects, and .bak backups. Changes are saved locally as you work.",
+  "importing": "Importing…",
+  "openAction": "Open PDF or project",
+  "recentTitle": "Recently opened",
+  "recentError": "Cannot read local workspaces. Check the database version and permissions.",
+  "recentEmpty": "No recently opened scores",
+  "localCopy": "Local copy  ·  $id"
+}

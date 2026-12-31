@@ -1,23 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/providers.dart';
 import '../../../data/database/music_store.dart';
 import '../../../domain/engines/notation/notation.dart';
 import '../../../domain/models/music.dart';
+import '../../../i18n/translations.g.dart';
+import '../../labels.dart';
 import '../../style.dart';
 import 'music_model.dart';
 
-const _kinds = {
-  EditKind.naming: '唱名区间',
-  EditKind.clef: '谱号',
-  EditKind.key: '调号',
-  EditKind.pitch: '实际音高',
+String _kind(EditKind kind, Translations t) => switch (kind) {
+  EditKind.naming => t.music.kindNaming,
+  EditKind.clef => t.music.kindClef,
+  EditKind.key => t.music.kindKey,
+  EditKind.pitch => t.music.kindPitch,
 };
-const _modes = {
-  Singing.fixed: '固定调',
-  Singing.movable: '首调',
-  Singing.custom: '自定义调',
+
+String _mode(Singing mode, Translations t) => switch (mode) {
+  Singing.fixed => t.music.modeFixed,
+  Singing.movable => t.music.modeMovable,
+  Singing.custom => t.music.modeCustom,
 };
+
+String _fifths(int value, Translations t) => switch (value) {
+  0 => t.music.noAccidentals,
+  1 => t.music.oneSharp,
+  -1 => t.music.oneFlat,
+  > 0 => t.music.sharpCount(count: value),
+  _ => t.music.flatCount(count: value.abs()),
+};
+
+/// Parses user-entered pitches, reporting invalid input in the UI locale.
+Pitch _pitch(String value, Translations t) {
+  try {
+    return Pitch.parse(value);
+  } on FormatException {
+    throw FormatException(t.music.invalidPitch);
+  }
+}
 
 Future<void> reviewMusic(BuildContext context, PageKey key, {String? focus}) =>
     showDialog<void>(context: context, builder: (_) => _Review(key, focus));
@@ -54,18 +75,32 @@ class _ReviewState extends ConsumerState<_Review> {
           builder: (_) => _Edit(note),
         );
     if (edit == null || !mounted) return;
+    final log = ref.read(logProvider);
     try {
       final count = await ref
           .read(musicModelProvider.notifier)
           .apply(page, edit, remove: remove != null);
-      if (mounted) setState(() => feedback = '已更新 $count 个音符');
-    } catch (e) {
-      if (mounted) setState(() => feedback = '保存失败 · $e');
+      if (mounted) {
+        setState(() => feedback = context.t.music.updatedNotes(count: count));
+      }
+    } catch (e, st) {
+      log.warning(
+        'music.edit_failed',
+        '保存音高校对失败',
+        data: {'workspace': widget.page.workspace, 'page': widget.page.page},
+        error: e,
+        stackTrace: st,
+      );
+      if (mounted) {
+        setState(() => feedback = context.t.music.saveFailed(error: e));
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.colors;
+    final t = context.t;
     final data = ref.watch(musicProvider(widget.page));
     final page = data.value;
     final busy = ref.watch(musicModelProvider) || data.isLoading;
@@ -85,7 +120,6 @@ class _ReviewState extends ConsumerState<_Review> {
       });
     }
     return Dialog(
-      backgroundColor: Colors.white,
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
         width: 880,
@@ -96,32 +130,36 @@ class _ReviewState extends ConsumerState<_Review> {
               padding: const EdgeInsets.fromLTRB(22, 12, 12, 12),
               child: Row(
                 children: [
-                  const Icon(Icons.piano_outlined, color: teal),
+                  Icon(Icons.piano_outlined, color: p.teal),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      '音高校对   ·   第 ${widget.page.page} 页',
-                      style: const TextStyle(
+                      t.music.title(page: widget.page.page),
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: ink,
+                        color: p.ink,
                       ),
                     ),
                   ),
                   IconButton(
-                    tooltip: '关闭校对',
+                    tooltip: t.music.closeTooltip,
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1, color: line),
+            Divider(height: 1, color: p.line),
             if (page == null)
               Expanded(
                 child: Center(
                   child: data.hasError
-                      ? Text('读取失败 · ${data.error}')
+                      ? Text(
+                          t.music.loadFailed(
+                            error: data.error ?? t.common.unknown,
+                          ),
+                        )
                       : const CircularProgressIndicator(),
                 ),
               )
@@ -136,12 +174,14 @@ class _ReviewState extends ConsumerState<_Review> {
                           child: Row(
                             children: [
                               Text(
-                                '${page.notes.length} 个符头',
-                                style: const TextStyle(color: muted),
+                                t.music.noteCount(count: page.notes.length),
+                                style: TextStyle(color: p.muted),
                               ),
                               const Spacer(),
                               FilterChip(
-                                label: Text('仅疑点 · ${page.issues}'),
+                                label: Text(
+                                  t.music.issuesOnly(count: page.issues),
+                                ),
                                 selected: issuesOnly,
                                 onSelected: (v) => setState(() {
                                   issuesOnly = v;
@@ -155,7 +195,9 @@ class _ReviewState extends ConsumerState<_Review> {
                           child: list.isEmpty
                               ? Center(
                                   child: Text(
-                                    issuesOnly ? '本页没有待校对项' : '本页未检出符头',
+                                    issuesOnly
+                                        ? t.music.noReviewItems
+                                        : t.music.noHeadsDetected,
                                   ),
                                 )
                               : ListView.builder(
@@ -167,8 +209,8 @@ class _ReviewState extends ConsumerState<_Review> {
                                     return ListTile(
                                       dense: true,
                                       selected: n == current,
-                                      selectedTileColor: mint,
-                                      selectedColor: teal,
+                                      selectedTileColor: p.mint,
+                                      selectedColor: p.teal,
                                       onTap: () =>
                                           setState(() => selected = n.head.id),
                                       leading: SizedBox(
@@ -182,22 +224,27 @@ class _ReviewState extends ConsumerState<_Review> {
                                         ),
                                       ),
                                       title: Text(
-                                        '谱表 ${n.head.staff ?? "?"}   ·   小节 ${n.head.bar ?? "?"}',
+                                        t.music.staffBarSummary(
+                                          staff: n.head.staff ?? "?",
+                                          bar: n.head.bar ?? "?",
+                                        ),
                                         style: const TextStyle(fontSize: 13),
                                       ),
                                       subtitle: n.issues.isEmpty
                                           ? null
                                           : Text(
-                                              n.issues.first.label,
-                                              style: const TextStyle(
-                                                color: Color(0xff985416),
+                                              problemLabel(n.issues.first, t),
+                                              style: TextStyle(
+                                                color: p.warning,
                                                 fontSize: 12,
                                               ),
                                             ),
                                       trailing: Text(
-                                        n.digit?.description ?? '待确认',
-                                        style: const TextStyle(
-                                          color: teal,
+                                        n.digit == null
+                                            ? t.music.pending
+                                            : digitLabel(n.digit!, t),
+                                        style: TextStyle(
+                                          color: p.teal,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
@@ -215,13 +262,17 @@ class _ReviewState extends ConsumerState<_Review> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Text(
-                                  '谱表 ${current.head.staff ?? "?"}    /    第 ${current.head.bar ?? "?"} 小节    /    声部 ${current.head.voice ?? "?"}',
-                                  style: const TextStyle(color: muted),
+                                  t.music.positionSummary(
+                                    staff: current.head.staff ?? "?",
+                                    bar: current.head.bar ?? "?",
+                                    voice: current.head.voice ?? "?",
+                                  ),
+                                  style: TextStyle(color: p.muted),
                                 ),
                                 const SizedBox(height: 14),
                                 Container(
                                   decoration: BoxDecoration(
-                                    color: paper,
+                                    color: p.paper,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   padding: const EdgeInsets.all(16),
@@ -230,22 +281,27 @@ class _ReviewState extends ConsumerState<_Review> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        '${_modes[current.naming.mode]}    1 = ${current.naming.tonic ?? "待确认"}',
-                                        style: const TextStyle(color: teal),
+                                        '${_mode(current.naming.mode, t)}    1 = ${current.naming.tonic ?? t.music.pending}',
+                                        style: TextStyle(color: p.teal),
                                       ),
                                       Text(
-                                        current.digit?.description ?? '待确认',
-                                        style: const TextStyle(
+                                        current.digit?.description ??
+                                            t.music.pending,
+                                        style: TextStyle(
                                           fontSize: 28,
-                                          color: ink,
+                                          color: p.ink,
                                           fontWeight: FontWeight.bold,
                                         ),
                                       ),
                                       Text(
-                                        '识别 ${current.head.data["pitch"] ?? "?"}    →    实际 ${current.pitch ?? "?"}',
-                                        style: const TextStyle(
+                                        t.music.pitchComparison(
+                                          recognized:
+                                              current.head.data["pitch"] ?? "?",
+                                          actual: current.pitch ?? "?",
+                                        ),
+                                        style: TextStyle(
                                           fontSize: 14,
-                                          color: muted,
+                                          color: p.muted,
                                         ),
                                       ),
                                     ],
@@ -253,17 +309,22 @@ class _ReviewState extends ConsumerState<_Review> {
                                 ),
                                 const SizedBox(height: 14),
                                 Text(
-                                  '谱号 ${current.clef ?? "?"}    ·    调号升降数 ${current.fifths ?? "未知"}',
+                                  t.music.clefAndFifths(
+                                    clef: current.clef ?? "?",
+                                    fifths: current.fifths ?? t.common.unknown,
+                                  ),
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  '依据    ${current.sources.isNotEmpty
-                                      ? "人工修正"
-                                      : current.issues.contains(Problem.clefConflict)
-                                      ? "PDF 谱号与符头位置"
-                                      : "识别结果与谱表位置"}',
-                                  style: const TextStyle(
-                                    color: muted,
+                                  current.sources.isNotEmpty
+                                      ? t.music.basisManual
+                                      : current.issues.contains(
+                                          Problem.clefConflict,
+                                        )
+                                      ? t.music.basisConflict
+                                      : t.music.basisDefault,
+                                  style: TextStyle(
+                                    color: p.muted,
                                     fontSize: 13,
                                   ),
                                 ),
@@ -272,11 +333,9 @@ class _ReviewState extends ConsumerState<_Review> {
                                     padding: const EdgeInsets.only(top: 10),
                                     child: Text(
                                       current.issues
-                                          .map((i) => i.label)
+                                          .map((i) => problemLabel(i, t))
                                           .join(' / '),
-                                      style: const TextStyle(
-                                        color: Color(0xff985416),
-                                      ),
+                                      style: TextStyle(color: p.warning),
                                     ),
                                   ),
                                 const SizedBox(height: 18),
@@ -285,7 +344,7 @@ class _ReviewState extends ConsumerState<_Review> {
                                       ? null
                                       : () => change(page, current),
                                   icon: const Icon(Icons.tune, size: 18),
-                                  label: const Text('调整唱名或音高'),
+                                  label: Text(t.music.adjustAction),
                                 ),
                                 for (final edit in page.edits.where(
                                   (e) => current.sources.contains(e.id),
@@ -300,20 +359,27 @@ class _ReviewState extends ConsumerState<_Review> {
                                           ),
                                     icon: const Icon(Icons.undo, size: 16),
                                     label: Text(
-                                      '移除${_kinds[edit.kind]}修正${edit.start == null ? "" : " · ${edit.start} 小节起"}',
+                                      edit.start == null
+                                          ? t.music.removeEdit(
+                                              kind: _kind(edit.kind, t),
+                                            )
+                                          : t.music.removeEditFrom(
+                                              kind: _kind(edit.kind, t),
+                                              start: edit.start!,
+                                            ),
                                     ),
                                   ),
                                 if (feedback != null)
                                   Text(
                                     feedback!,
-                                    style: const TextStyle(color: teal),
+                                    style: TextStyle(color: p.teal),
                                   ),
                                 const SizedBox(height: 10),
                                 SelectableText(
                                   'ID  ${current.head.id}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
-                                    color: muted,
+                                    color: p.muted,
                                   ),
                                 ),
                               ],
@@ -332,7 +398,7 @@ class _ReviewState extends ConsumerState<_Review> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(child: sidebar),
-                        const VerticalDivider(width: 1, color: line),
+                        VerticalDivider(width: 1, color: p.line),
                         Expanded(child: info),
                       ],
                     );
@@ -380,6 +446,7 @@ class _EditState extends State<_Edit> {
   }
 
   void submit() {
+    final t = context.t;
     try {
       final id = note.head.id;
       final MusicEdit result;
@@ -389,21 +456,19 @@ class _EditState extends State<_Edit> {
         case EditKind.key:
           result = MusicEdit.key(id, fifths);
         case EditKind.pitch:
-          result = MusicEdit.pitch(id, Pitch.parse(pitch.text).toString());
+          result = MusicEdit.pitch(id, _pitch(pitch.text, t).toString());
         case EditKind.naming:
           final a = int.tryParse(start.text);
           final b = end.text.isEmpty ? null : int.tryParse(end.text);
           if (a == null ||
               a < 1 ||
               end.text.isNotEmpty && (b == null || b < a)) {
-            throw const FormatException('请检查起止小节');
+            throw FormatException(t.music.invalidMeasureRange);
           }
           final naming = switch (mode) {
             Singing.fixed => const Naming.fixed(),
             Singing.movable => Naming.movable(tonic),
-            Singing.custom => Naming.custom(
-              Pitch.parse(custom.text).toString(),
-            ),
+            Singing.custom => Naming.custom(_pitch(custom.text, t).toString()),
           };
           result = MusicEdit.naming(a, naming, end: b == null ? null : b + 1);
       }
@@ -443,9 +508,11 @@ class _EditState extends State<_Edit> {
   );
   @override
   Widget build(BuildContext context) {
+    final p = context.colors;
+    final t = context.t;
     final keys = tonics(note.fifths);
     return AlertDialog(
-      title: const Text('调整唱名或音高'),
+      title: Text(t.music.adjustAction),
       content: SizedBox(
         width: 380,
         child: SingleChildScrollView(
@@ -453,51 +520,58 @@ class _EditState extends State<_Edit> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              choice('修改内容', kind, {
-                if (note.head.bar != null) EditKind.naming: '唱名区间',
+              choice(t.music.editField, kind, {
+                if (note.head.bar != null)
+                  EditKind.naming: _kind(EditKind.naming, t),
                 if (note.head.staff != null) ...{
-                  EditKind.clef: '谱号',
-                  EditKind.key: '调号',
+                  EditKind.clef: _kind(EditKind.clef, t),
+                  EditKind.key: _kind(EditKind.key, t),
                 },
-                EditKind.pitch: '实际音高',
+                EditKind.pitch: _kind(EditKind.pitch, t),
               }, (v) => kind = v),
               if (kind == EditKind.naming) ...[
-                choice('唱名方式', mode, _modes, (v) => mode = v),
-                if (mode == Singing.custom) field('参考音 1，例如 G4 或 Bb3', custom),
+                choice(t.music.namingMode, mode, {
+                  for (final m in Singing.values) m: _mode(m, t),
+                }, (v) => mode = v),
+                if (mode == Singing.custom)
+                  field(t.music.referencePitchHint, custom),
                 if (mode == Singing.movable) ...[
-                  if (keys.isEmpty) const Text('调号未知，先修正调号或使用自定义调。'),
-                  choice('确认参考音', tonic ?? '', {
-                    '': '待确认',
-                    if (keys.isNotEmpty) keys.first: '${keys.first} · 大调',
-                    if (keys.isNotEmpty) keys.last: '${keys.last} · 关系小调',
+                  if (keys.isEmpty) Text(t.music.unknownKeyHint),
+                  choice(t.music.confirmTonic, tonic ?? '', {
+                    '': t.music.pending,
+                    if (keys.isNotEmpty)
+                      keys.first: t.music.majorKey(tonic: keys.first),
+                    if (keys.isNotEmpty)
+                      keys.last: t.music.relativeMinor(tonic: keys.last),
                   }, (v) => tonic = v.isEmpty ? null : v),
                 ],
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(child: field('起始小节', start)),
+                    Expanded(child: field(t.music.startBar, start)),
                     const SizedBox(width: 12),
-                    Expanded(child: field('结束小节（含）', end)),
+                    Expanded(child: field(t.music.endBar, end)),
                   ],
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  '应用于本页各谱表。结束留空时持续到下一设置或本页末。',
-                  style: TextStyle(fontSize: 12, color: muted),
+                Text(
+                  t.music.namingScopeHint,
+                  style: TextStyle(fontSize: 12, color: p.muted),
                 ),
               ],
               if (kind == EditKind.clef)
-                choice('谱号', clef, {'G': '高音谱号', 'F': '低音谱号'}, (v) => clef = v),
+                choice(t.music.kindClef, clef, {
+                  'G': t.music.trebleClef,
+                  'F': t.music.bassClef,
+                }, (v) => clef = v),
               if (kind == EditKind.key)
-                choice('调号升降数', fifths, {
-                  for (int i = -7; i <= 7; i++)
-                    i: i == 0 ? '无升降号' : '${i.abs()} 个${i > 0 ? "升" : "降"}号',
+                choice(t.music.fifthsLabel, fifths, {
+                  for (int i = -7; i <= 7; i++) i: _fifths(i, t),
                 }, (v) => fifths = v),
               if (kind == EditKind.key || kind == EditKind.clef)
-                const Text('从该位置开始，持续到本谱表下一个同类事件或谱表末。'),
-              if (kind == EditKind.pitch) field('实际音高，例如 F#4', pitch),
-              if (error != null)
-                Text(error!, style: const TextStyle(color: Colors.red)),
+                Text(t.music.clefKeyScopeHint),
+              if (kind == EditKind.pitch) field(t.music.pitchHint, pitch),
+              if (error != null) Text(error!, style: TextStyle(color: p.error)),
             ],
           ),
         ),
@@ -505,9 +579,9 @@ class _EditState extends State<_Edit> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(t.common.cancel),
         ),
-        FilledButton(onPressed: submit, child: const Text('应用修改')),
+        FilledButton(onPressed: submit, child: Text(t.music.applyAction)),
       ],
     );
   }

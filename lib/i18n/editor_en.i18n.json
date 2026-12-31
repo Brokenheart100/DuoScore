@@ -1,0 +1,151 @@
+{
+  "merge": {
+    "title": "Merge preview · Page $page",
+    "summary": "Auto-migrated: $bound  ·  Awaiting confirmation: $pending",
+    "notice": "Confirming switches the recognition batch. Pending items can be recovered or rebound in the edit panel.",
+    "row": "Staff $staff · Measure $measure · $pitch",
+    "pendingPitch": "Needs review",
+    "confirm": "Confirm merge",
+    "failed": "Not merged · $error"
+  },
+  "pending": {
+    "section": "Pending changes · $count",
+    "item": "Page $page · $pitch · $reason",
+    "defaultReason": "Needs checking",
+    "original": "Original position ($x, $y)",
+    "goToPage": "Go to original page",
+    "recover": "Recover separately",
+    "rebind": "Rebind selection",
+    "discard": "Discard",
+    "discardTitle": "Discard this change?",
+    "confirmDiscard": "Discard"
+  },
+  "reason": {
+    "noteGone": "Notehead missing or staff/measure changed",
+    "neighbor": "Ambiguous nearby match",
+    "musicChanged": "Pitch or voice changed",
+    "chordChanged": "Chord split or merged"
+  },
+  "panel": {
+    "title": "Edit · $count selected",
+    "undo": "Undo",
+    "redo": "Redo",
+    "finish": "Done editing",
+    "checkFailed": "Conflict check did not finish. Reopen the editor.",
+    "warnings": "Possible overlaps or out-of-bounds: $count (positions kept)",
+    "addMissing": "Add missing",
+    "cancelAdd": "Cancel adding",
+    "snap": "Snap",
+    "addHint": "Click a missing notehead and enter its actual pitch.",
+    "selectHint": "Drag on empty space to box-select; Ctrl adds to the selection. Hold Space and drag to pan.",
+    "outOfRange": "Value is out of the allowed range",
+    "state": {
+      "locked": "Locked",
+      "manual": "Manually positioned",
+      "overridden": "Manually overridden",
+      "auto": "Auto annotation"
+    },
+    "status": "Page $page · $state",
+    "selection": "$pitch  →  $digit   ·   Staff $staff / Measure $bar",
+    "digit": {
+      "up": "$symbol · dots above: $count",
+      "down": "$symbol · dots below: $count"
+    },
+    "mismatch": "Locked content differs from the current music result",
+    "unlock": "Unlock",
+    "lock": "Lock",
+    "autoPosition": "Auto position",
+    "selectGroup": "Select whole group",
+    "number": "Number",
+    "dots": "Octave dots",
+    "dotNone": "No dots",
+    "dotUp": "Dots up: $count",
+    "dotDown": "Dots down: $count",
+    "hand": "Hand",
+    "handLeft": "Left hand",
+    "handRight": "Right hand",
+    "restoreDigit": "Restore solfège",
+    "octaveUp": "Octave up",
+    "octaveDown": "Octave down",
+    "positionGroup": "Position & grouping",
+    "alignY": "Align horizontally",
+    "alignX": "Align vertically",
+    "spaceX": "Distribute horizontally",
+    "spaceY": "Distribute vertically",
+    "merge": "Merge groups",
+    "split": "Split groups"
+  },
+  "style": {
+    "scope": "Style scope",
+    "scopeName": {
+      "defaults": "Default",
+      "project": "Project",
+      "page": "Page",
+      "staff": "Staff",
+      "measure": "Measure",
+      "group": "Group",
+      "note": "Single annotation"
+    },
+    "regular": "Regular",
+    "bold": "Bold",
+    "opacity": "Opacity",
+    "opacityTitle": "Opacity",
+    "gap": "Group spacing",
+    "fontSize": "Font size",
+    "inherit": "Reset inherited",
+    "field": {
+      "color": "Color",
+      "size": "Size",
+      "font": "Font",
+      "bold": "Weight",
+      "opacity": "Opacity",
+      "gap": "Group spacing",
+      "all": "All styles"
+    },
+    "presetName": "Preset name",
+    "savePreset": "Save preset",
+    "applyPreset": "Apply preset"
+  },
+  "layout": {
+    "title": "Smart layout",
+    "scope": "Layout scope",
+    "scopeName": {
+      "group": "Selected group",
+      "measure": "Measure",
+      "page": "Current page",
+      "book": "Whole score"
+    },
+    "preference": "Placement preference",
+    "placement": {
+      "smart": "Smart layout",
+      "below": "Below first",
+      "above": "Above first",
+      "inside": "Inside",
+      "outside": "Outside",
+      "aligned": "Shared baseline",
+      "close": "Close to notes"
+    },
+    "target": "Target size",
+    "minimum": "Minimum size",
+    "gap": "Safe distance",
+    "offset": "Max horizontal offset",
+    "minimumHint": "4–20",
+    "gapHint": "0–6",
+    "offsetHint": "0–12",
+    "allowShrink": "Allow shrinking",
+    "allowFlip": "Allow flipping side",
+    "hint": "Leave the target size empty to follow staff spacing. Locked and manually positioned marks keep their position.",
+    "conflict": {
+      "layoutInk": "Not enough blank space around the original score",
+      "layoutSpace": "Occupied by nearby marks or protected areas",
+      "layoutLimit": "No solution within the page bounds or offset limit"
+    },
+    "invalidOptions": "Check the minimum size, safe distance, and horizontal offset.",
+    "prepare": "Preparing layout…",
+    "progress": "Laying out  $done / $total",
+    "apply": "Apply layout",
+    "unsaved": "Not saved · $error",
+    "done": "Pages laid out: $pages  ·  placed: $placed  ·  conflicts: $conflicts  ·  protected: $protected",
+    "loadFailed": "Could not read layout settings · $error"
+  }
+}

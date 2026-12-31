@@ -1,0 +1,18 @@
+{
+  "menuTooltip": "保存工程与导出 PDF",
+  "saveProject": "保存工程",
+  "saveProjectAs": "工程另存为…",
+  "exportPdf": "导出 PDF…",
+  "saved": "修订 $revision 已写入工程文件 · $file",
+  "exported": "已导出 $pages 页 · $file",
+  "exportFileName": "$name-简谱",
+  "writeFailed": "写入失败，请检查文件是否被占用、目录权限和可用磁盘空间。",
+  "preflightTitle": "导出前检查 · $pages 页需留意",
+  "preflightBody": "将保留全部原页，仅导出当前可见的标注。未识别页保留原谱。",
+  "backToEdit": "返回处理",
+  "continueCurrent": "按当前内容继续",
+  "previewTitle": "导出预览　修订 $revision · $count 个标注",
+  "previousPage": "上一页",
+  "nextPage": "下一页",
+  "exportPdfAction": "导出 PDF"
+}

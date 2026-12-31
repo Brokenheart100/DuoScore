@@ -1,0 +1,20 @@
+{
+  "resizeWindow": "Enlarge the window",
+  "unarchivedTitle": "Unarchived local changes found",
+  "unarchivedBody": "$name has local revision $localRevision, while the project file is at revision $archiveRevision. Opening a copy keeps both versions.",
+  "keepLocal": "Keep local version",
+  "openCopy": "Open project copy",
+  "pickerFailed": "Could not open the file picker.",
+  "closeErrorTip": "Dismiss message",
+  "startupFailed": "Startup failed. Check the workspace version, local storage permissions, and the PDFium installation.",
+  "filePicker": {
+    "pdfOrProject": "PDF scores & DuoScore projects",
+    "project": "DuoScore projects",
+    "pdfDocument": "PDF document",
+    "pdf": "PDF"
+  },
+  "errors": {
+    "missingWorkspace": "Workspace configuration is missing",
+    "duplicateFile": "A file with that name already exists. Choose a filename ending in .$ext."
+  }
+}

@@ -4,8 +4,10 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../data/services/app_log.dart';
 import '../../../data/services/pdf_service.dart';
 import '../../../domain/page_geometry.dart';
+import '../../style.dart';
 import 'raster.dart';
 
 enum FitMode { page, width, manual }
@@ -105,6 +107,7 @@ class PageViewport extends StatelessWidget {
     required this.controller,
     required this.source,
     required this.index,
+    this.log,
     this.inspect,
     this.dragStart,
     this.dragUpdate,
@@ -114,6 +117,7 @@ class PageViewport extends StatelessWidget {
   final ViewportController controller;
   final RasterSource source;
   final int index;
+  final AppLog? log;
   final ValueChanged<Offset>? inspect, dragStart;
   final ValueChanged<DragUpdateDetails>? dragUpdate;
   final VoidCallback? dragEnd, dragCancel;
@@ -121,6 +125,7 @@ class PageViewport extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller, g = c.geometry;
+    final p = context.colors;
     final w = g.width * c.zoom, h = g.height * c.zoom;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     return RepaintBoundary(
@@ -167,13 +172,13 @@ class PageViewport extends StatelessWidget {
                   width: w,
                   height: h,
                   child: DecoratedBox(
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
+                    decoration: BoxDecoration(
+                      color: p.page,
                       boxShadow: [
                         BoxShadow(
-                          color: Color(0x280e242d),
+                          color: p.shadow,
                           blurRadius: 10,
-                          offset: Offset(0, 3),
+                          offset: const Offset(0, 3),
                         ),
                       ],
                     ),
@@ -182,6 +187,7 @@ class PageViewport extends StatelessWidget {
                         source: source,
                         index: index,
                         pixels: max(1, (w * dpr).ceil()),
+                        log: log,
                       ),
                     ),
                   ),

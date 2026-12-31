@@ -2,7 +2,7 @@
 
 用户导入钢琴谱 PDF，在原谱上查看与符头对应的简谱数字，校正音高或调整排版，保存可继续编辑的工程，最后导出适合打印的 PDF。识别和编辑均在本机运行。
 
-**当前状态**　[P0 验收记录](verification/P0.md) 已生成。自动测试与数值门槛达标，逐音人工参考记录待复核，P0 尚未通过最终验收。[P1 阅读器](verification/P1.md) 已实现，Windows 150% 已实测，100% 和 200% 已做窗口模拟，仍待系统级复测。[P2 后台识别](verification/P2.md) 已实现，已完成[进程断网复测](verification/P2-offline.md)，待 M1 人工复核。[P3 音高校验与简谱转换](verification/P3.md) 已通过 5 项验收。[P4 原谱标注](verification/P4.md)已实现，保留两档原生系统缩放复测。[P5 自适应排版](verification/P5.md)已完成，[P6 人工编辑](verification/P6.md)已完成，[P7 工程保存与 PDF 导出](verification/P7.md)已通过，[P8 离线与性能](verification/P8.md)已完成本机自动验收，独立干净机和人工复核仍待完成。[0.8.1 完整包](portable.md)支持免配置使用，已完成[本机解压验收](verification/portable.md)。另有[外置版离线配置](offline.md)和[独立验收包操作说明](verification/P8-field.md)已提供。Windows 应用采用 Riverpod 3 与 Drift / SQLite，`.duoscore` 用于跨设备转移。开源与商业发行暂不讨论。
+**当前状态**　[P0 验收记录](verification/P0.md) 已生成。自动测试与数值门槛达标，逐音人工参考记录待复核，P0 尚未通过最终验收。[P1 阅读器](verification/P1.md) 已实现，Windows 150% 已实测，100% 和 200% 已做窗口模拟，仍待系统级复测。[P2 后台识别](verification/P2.md) 已实现，已完成[进程断网复测](verification/P2-offline.md)，待 M1 人工复核。[P3 音高校验与简谱转换](verification/P3.md) 已通过 5 项验收。[P4 原谱标注](verification/P4.md)已实现，保留两档原生系统缩放复测。[P5 自适应排版](verification/P5.md)已完成，[P6 人工编辑](verification/P6.md)已完成，[P7 工程保存与 PDF 导出](verification/P7.md)已通过，[P8 离线与性能](verification/P8.md)已完成本机自动验收，独立干净机和人工复核仍待完成。[0.8.2 完整包](portable.md)支持免配置使用，见[换谱号和多声部纵排回归](verification/clef-columns.md)及[0.8.1 本机解压验收](verification/portable.md)。另有[外置版离线配置](offline.md)和[独立验收包操作说明](verification/P8-field.md)已提供。运行诊断使用本机 Talker 日志（[ADR-0003](decisions/0003-talker-logging.md)）；界面支持浅色/深色/跟随系统与简体中文/English（[ADR-0004](decisions/0004-theme-and-i18n.md)）。Windows 应用采用 Riverpod 3 与 Drift / SQLite，`.duoscore` 用于跨设备转移。开源与商业发行暂不讨论。
 
 ## 从哪里开始
 
@@ -12,6 +12,8 @@
 | Flutter 如何对接 Audiveris，如何保存人工修改 | [技术架构与数据流](architecture.md) |
 | 已选定哪些 Flutter 库，版本如何验证 | [Riverpod + Drift 依赖选型](flutter-packages.md) |
 | 为什么这样管理原谱、工作区和工程快照 | [原谱与校正分层](decisions/0001-offline-overlay.md) · [Riverpod 与 Drift](decisions/0002-riverpod-drift.md) |
+| 运行日志如何记录、落盘和查看 | [Talker 结构化运行日志](decisions/0003-talker-logging.md) |
+| 如何切换深色主题与界面语言 | [主题与国际化](decisions/0004-theme-and-i18n.md) |
 | 每个阶段做什么，达到什么条件才能通过 | [分阶段开发与验收计划](tasks/plan.md) |
 | 下一项任务、依赖和验证动作 | [开发任务清单](tasks/todo.md) |
 | 怎样准备样本、计算指标和留存证据 | [验收规范与记录模板](acceptance.md) |

@@ -11,8 +11,8 @@ const _accidentals = {
 };
 
 class _Staff {
-  Object? clefEvent, pdfEvent, keyEvent;
-  bool preferEngine = false;
+  final signs = ClefTimeline();
+  Object? keyEvent;
   MusicEdit? clefEdit, keyEdit;
   int? bar;
   final accidentals = <int, ({int? voice, int? alter})>{};
@@ -52,7 +52,7 @@ List<MusicalNote> scoreMusic(Iterable<Head> input, Iterable<MusicEdit> edits) {
       changes[e.id] = e;
     }
   }
-  final states = <int, _Staff>{};
+  final states = <(int, int), _Staff>{};
   final bySource = <String, MusicalNote>{};
   final result = <MusicalNote>[];
   // Set corrections before evaluating simultaneous chord members.
@@ -60,32 +60,20 @@ List<MusicalNote> scoreMusic(Iterable<Head> input, Iterable<MusicEdit> edits) {
   for (final e in changes.values) {
     if (e.kind == EditKind.pitch) continue;
     final h = ids[e.anchor]!;
-    atPosition[(h.staff, h.x, e.kind)] = e;
+    atPosition[(h.system, h.staff, h.x, e.kind)] = e;
   }
   for (final h in heads) {
     final d = h.data;
     final st = h.staff == null
         ? _Staff()
-        : states.putIfAbsent(h.staff!, _Staff.new);
+        : states.putIfAbsent((h.system, h.staff!), _Staff.new);
     final problems = <Problem>{};
     if (h.staff == null) problems.add(Problem.unknownStaff);
     if (h.voice == null) problems.add(Problem.unknownVoice);
     if (h.bar == null) problems.add(Problem.unknownMeasure);
     if ((d['grade'] ?? 1) < .7) problems.add(Problem.weak);
-    final engineClef = clefOf(d['clef']);
-    final pdf = clefOf(d['pdfClef']);
-    final clefEvent = (engineClef, d['clefId']);
-    final pdfEvent = (pdf, d['pdfClefX']);
-    final newEngine = engineClef != null && st.clefEvent != clefEvent;
-    final newPdf = pdf != null && st.pdfEvent != pdfEvent;
-    // A new engine event supersedes a previous PDF glyph still to the left.
-    // Missing information on one head does not end a manual correction.
-    if (newEngine || newPdf) {
-      st.preferEngine = !newPdf && st.pdfEvent != null;
-      st.clefEdit = null;
-    }
-    if (newEngine) st.clefEvent = clefEvent;
-    if (newPdf) st.pdfEvent = pdfEvent;
+    final sign = st.signs.advance(h);
+    if (sign.changed) st.clefEdit = null;
     final keyEvent = (h.fifths, d['keyId']);
     if (h.fifths != null && st.keyEvent != keyEvent) {
       st.keyEvent = keyEvent;
@@ -96,21 +84,19 @@ List<MusicalNote> scoreMusic(Iterable<Head> input, Iterable<MusicEdit> edits) {
       st.bar = h.bar;
       st.accidentals.clear();
     }
-    st.clefEdit = atPosition[(h.staff, h.x, EditKind.clef)] ?? st.clefEdit;
-    final keyEdit = atPosition[(h.staff, h.x, EditKind.key)];
+    st.clefEdit =
+        atPosition[(h.system, h.staff, h.x, EditKind.clef)] ?? st.clefEdit;
+    final keyEdit = atPosition[(h.system, h.staff, h.x, EditKind.key)];
     if (keyEdit != null && st.keyEdit != keyEdit) {
       st.keyEdit = keyEdit;
       st.accidentals.clear();
     }
     final key = st.keyEdit?.fifths ?? h.fifths;
-    final usePdf =
-        !st.preferEngine &&
-        pdf != null &&
-        (engineClef == null || engineClef == 'G' || engineClef == 'F');
-    final clef = st.clefEdit?.value ?? (usePdf ? pdf : engineClef);
+    final clef = st.clefEdit?.value ?? sign.clef;
     if (clef == null) problems.add(Problem.unknownClef);
-    final conflict = pdf != null && pdf != engineClef && st.clefEdit == null;
-    if (conflict) problems.add(Problem.clefConflict);
+    if (sign.conflict && st.clefEdit == null) {
+      problems.add(Problem.clefConflict);
+    }
     final geometric = geometricDegree(clef, h.line);
     final offGrid = h.line != null && (h.line! - h.line!.round()).abs() > .35;
     if (offGrid) problems.add(Problem.offGrid);
@@ -123,14 +109,18 @@ List<MusicalNote> scoreMusic(Iterable<Head> input, Iterable<MusicEdit> edits) {
     final raw = h.degree;
     final written = raw == null ? null : raw - (alreadyShifted ? 7 * shift : 0);
     final manual = changes['pitch:${h.id}'];
-    final recalc = st.clefEdit != null || (usePdf && conflict);
-    if (!recalc &&
+    // The measure builder may still have exported a pitch under the old clef.
+    final corrected = st.clefEdit != null || sign.corrected;
+    if (!corrected &&
         manual == null &&
         geometric != null &&
         written != null &&
         written != geometric) {
       problems.add(Problem.geometry);
     }
+    final recalc =
+        corrected ||
+        (sign.positioned && !offGrid && problems.contains(Problem.geometry));
     final degree = recalc
         ? (offGrid ? null : geometric)
         : written ?? (offGrid ? null : geometric);

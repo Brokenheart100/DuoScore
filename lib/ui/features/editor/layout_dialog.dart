@@ -10,6 +10,9 @@ import 'page_mask.dart';
 import '../../../domain/engines/layout/annotations.dart';
 import '../../../domain/library_repository.dart';
 import '../../../domain/models/layout.dart';
+import '../../../domain/models/music.dart';
+import '../../../i18n/translations.g.dart';
+import '../../labels.dart';
 import '../../style.dart';
 import 'annotation_model.dart';
 import 'edit_model.dart';
@@ -25,6 +28,7 @@ Future<void> configureLayout(
 ) async {
   final k = (workspace: score.id, page: number, job: sheet.job!);
   final store = ref.read(annotationStoreProvider);
+  final log = ref.read(logProvider);
   try {
     final rules = await store.rules(k);
     final music = await MusicStore(store.db).open(k);
@@ -44,20 +48,35 @@ Future<void> configureLayout(
       builder: (_) => _LayoutDialog(score, k, selected, rules, multiple),
     );
     if (context.mounted && result != null) {
+      final t = context.t;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             content: Text(
-              '已排版 ${result.pages} 页  ·  放置 ${result.placed}  ·  冲突 ${result.conflicts}  ·  保护 ${result.protected}',
+              t.editor.layout.done(
+                pages: result.pages,
+                placed: result.placed,
+                conflicts: result.conflicts,
+                protected: result.protected,
+              ),
             ),
           ),
         );
     }
-  } catch (e) {
+  } catch (e, st) {
+    log.warning(
+      'editor.layout_failed',
+      '无法读取排版参数',
+      data: {'workspace': score.id, 'page': number},
+      error: e,
+      stackTrace: st,
+    );
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('无法读取排版参数 · $e')));
+      final t = context.t;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.editor.layout.loadFailed(error: e))),
+      );
     }
   }
 }
@@ -137,11 +156,13 @@ class _LayoutState extends ConsumerState<_LayoutDialog> {
       shrink: shrink,
       flip: flip,
     );
+    final log = ref.read(logProvider);
+    final t = context.t;
     try {
       options.validate();
       setState(() {
         error = null;
-        busy = '准备排版…';
+        busy = t.editor.layout.prepare;
       });
       final repo = LayoutRepository(ref.read(annotationStoreProvider));
       final history = ref.read(editorProvider(widget.score.id)).history;
@@ -156,18 +177,35 @@ class _LayoutState extends ConsumerState<_LayoutDialog> {
           selected: widget.selected,
           loadMask: fallback,
           progress: (i, n) {
-            if (mounted) setState(() => busy = '正在排版  $i / $n');
+            if (mounted) {
+              setState(
+                () => busy = t.editor.layout.progress(done: i, total: n),
+              );
+            }
           },
         ),
         only: EditHistory.music,
         whole: scope == LayoutScope.book,
       );
       if (mounted) Navigator.pop(context, result);
-    } catch (e) {
+    } catch (e, st) {
+      log.warning(
+        'editor.layout_failed',
+        '排版未保存',
+        data: {
+          'workspace': widget.score.id,
+          'page': widget.page.page,
+          'scope': scope.name,
+        },
+        error: e,
+        stackTrace: st,
+      );
       if (mounted) {
         setState(() {
           busy = null;
-          error = e is FormatException ? e.message : '未保存 · $e';
+          error = e is FormatException
+              ? t.editor.layout.invalidOptions
+              : t.editor.layout.unsaved(error: e);
         });
       }
     }
@@ -175,6 +213,8 @@ class _LayoutState extends ConsumerState<_LayoutDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.colors;
+    final t = context.t;
     final choices = LayoutScope.values.where(
       (v) => switch (v) {
         LayoutScope.group => widget.selected != null,
@@ -199,13 +239,12 @@ class _LayoutState extends ConsumerState<_LayoutDialog> {
     return PopScope(
       canPop: busy == null,
       child: AlertDialog(
-        backgroundColor: Colors.white,
         scrollable: true,
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.auto_awesome_outlined, color: teal),
-            SizedBox(width: 10),
-            Text('智能排版'),
+            Icon(Icons.auto_awesome_outlined, color: p.teal),
+            const SizedBox(width: 10),
+            Text(t.editor.layout.title),
           ],
         ),
         content: SizedBox(
@@ -216,9 +255,9 @@ class _LayoutState extends ConsumerState<_LayoutDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  '排版范围',
-                  style: TextStyle(fontWeight: FontWeight.w600, color: ink),
+                Text(
+                  t.editor.layout.scope,
+                  style: TextStyle(fontWeight: FontWeight.w600, color: p.ink),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
@@ -227,7 +266,7 @@ class _LayoutState extends ConsumerState<_LayoutDialog> {
                   children: [
                     for (final v in choices)
                       ChoiceChip(
-                        label: Text(v.label),
+                        label: Text(_scopeLabel(v, t)),
                         selected: scope == v,
                         onSelected: (_) => setState(() {
                           if (scope != v) {
@@ -243,33 +282,45 @@ class _LayoutState extends ConsumerState<_LayoutDialog> {
                 DropdownButtonFormField<Placement>(
                   initialValue: preference,
                   key: ValueKey(scope),
-                  decoration: const InputDecoration(
-                    labelText: '位置偏好',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: t.editor.layout.preference,
+                    border: const OutlineInputBorder(),
                     isDense: true,
                   ),
                   items: [
-                    for (final p in Placement.values)
+                    for (final placement in Placement.values)
                       if (widget.multiple ||
-                          p != Placement.inside && p != Placement.outside)
-                        DropdownMenuItem(value: p, child: Text(p.label)),
+                          placement != Placement.inside &&
+                              placement != Placement.outside)
+                        DropdownMenuItem(
+                          value: placement,
+                          child: Text(_placementLabel(placement, t)),
+                        ),
                   ],
                   onChanged: (v) => setState(() => preference = v!),
                 ),
                 const SizedBox(height: 18),
                 Row(
                   children: [
-                    number(0, '目标字号', '自动'),
+                    number(0, t.editor.layout.target, t.common.auto),
                     const SizedBox(width: 12),
-                    number(1, '最小字号', '4–20'),
+                    number(
+                      1,
+                      t.editor.layout.minimum,
+                      t.editor.layout.minimumHint,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    number(2, '安全距离', '0–6'),
+                    number(2, t.editor.layout.gap, t.editor.layout.gapHint),
                     const SizedBox(width: 12),
-                    number(3, '最大水平偏移', '0–12'),
+                    number(
+                      3,
+                      t.editor.layout.offset,
+                      t.editor.layout.offsetHint,
+                    ),
                   ],
                 ),
                 Wrap(
@@ -288,22 +339,23 @@ class _LayoutState extends ConsumerState<_LayoutDialog> {
                               }
                             }),
                           ),
-                          Text(i == 0 ? '允许缩小' : '允许换边'),
+                          Text(
+                            i == 0
+                                ? t.editor.layout.allowShrink
+                                : t.editor.layout.allowFlip,
+                          ),
                           const SizedBox(width: 14),
                         ],
                       ),
                   ],
                 ),
                 Text(
-                  widget.selected?.conflict?.label ??
-                      '目标字号留空时跟随谱线间距。锁定和人工定位的标注保留原位。',
-                  style: const TextStyle(color: muted, fontSize: 13),
+                  _problemLabel(widget.selected?.conflict, t) ??
+                      t.editor.layout.hint,
+                  style: TextStyle(color: p.muted, fontSize: 13),
                 ),
                 if (error != null)
-                  Text(
-                    error!,
-                    style: const TextStyle(color: Colors.deepOrange),
-                  ),
+                  Text(error!, style: TextStyle(color: p.error)),
                 if (busy != null) const LinearProgressIndicator(),
               ],
             ),
@@ -312,14 +364,40 @@ class _LayoutState extends ConsumerState<_LayoutDialog> {
         actions: [
           TextButton(
             onPressed: busy != null ? null : () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: Text(t.common.cancel),
           ),
           FilledButton(
             onPressed: busy != null ? null : apply,
-            child: Text(busy ?? '应用排版'),
+            child: Text(busy ?? t.editor.layout.apply),
           ),
         ],
       ),
     );
   }
 }
+
+String _scopeLabel(LayoutScope scope, Translations t) => switch (scope) {
+  LayoutScope.group => t.editor.layout.scopeName.group,
+  LayoutScope.measure => t.editor.layout.scopeName.measure,
+  LayoutScope.page => t.editor.layout.scopeName.page,
+  LayoutScope.book => t.editor.layout.scopeName.book,
+};
+
+String _placementLabel(Placement placement, Translations t) =>
+    switch (placement) {
+      Placement.smart => t.editor.layout.placement.smart,
+      Placement.below => t.editor.layout.placement.below,
+      Placement.above => t.editor.layout.placement.above,
+      Placement.inside => t.editor.layout.placement.inside,
+      Placement.outside => t.editor.layout.placement.outside,
+      Placement.aligned => t.editor.layout.placement.aligned,
+      Placement.close => t.editor.layout.placement.close,
+    };
+
+String? _problemLabel(Problem? problem, Translations t) => switch (problem) {
+  null => null,
+  Problem.layoutInk => t.editor.layout.conflict.layoutInk,
+  Problem.layoutSpace => t.editor.layout.conflict.layoutSpace,
+  Problem.layoutLimit => t.editor.layout.conflict.layoutLimit,
+  _ => problemLabel(problem, t),
+};

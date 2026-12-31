@@ -4,6 +4,9 @@ import '../../domain/recognition.dart';
 
 const columns =
     'id system staff measure voice chord x y w h step octave alter shape grade line spacing stem rhythm glyph clef fifths accidental octaveShift';
+const _events = '$columns clefId keyId tieFrom';
+const _timeline = '$_events clefX visualClef visualX onset';
+
 Candidate parseNotes(String text, Json meta, {bool hit = false}) {
   const invalid = RecognitionFailure('output', '引擎结果损坏、字段缺失或符头坐标无效');
   try {
@@ -13,7 +16,7 @@ Candidate parseNotes(String text, Json meta, {bool hit = false}) {
     if (first.length != 2 ||
         first.last != '1' ||
         !families.contains(first.first) ||
-        (header != columns && header != '$columns clefId keyId tieFrom') ||
+        (header != columns && header != _events && header != _timeline) ||
         lines.last != 'END\t${lines.length - 3}') {
       throw invalid;
     }
@@ -92,6 +95,21 @@ Candidate parseNotes(String text, Json meta, {bool hit = false}) {
           if (n[key] == null || n[key] == '') key,
         if (n['octaveShift'] == 'conflict') 'octaveShift',
       ];
+      if (header == _timeline) {
+        for (final field in ['clefX', 'visualX']) {
+          final value = n[field];
+          n[field] = value == ''
+              ? null
+              : (int.parse(value) + meta['origin'][0]) / scale;
+          if (n[field] != null && n[field] > n['x'] + 1 / scale) {
+            throw invalid;
+          }
+        }
+        if (!const ['', 'G', 'F'].contains(n['visualClef']) ||
+            (n['visualX'] == null) != (n['visualClef'] == '')) {
+          throw invalid;
+        }
+      }
       _clefEvidence(n, meta, scale);
       notes.add(n);
     }

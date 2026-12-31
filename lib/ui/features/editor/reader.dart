@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
 import '../../../domain/library_repository.dart';
+import '../../../i18n/translations.g.dart';
 import '../../style.dart';
 import '../recognition/recognition_model.dart';
 import '../recognition/recognition_panel.dart';
@@ -24,6 +25,8 @@ import '../../../domain/use_cases/edit_marks.dart';
 import 'viewport.dart';
 import 'raster.dart';
 import 'project_actions.dart';
+import '../logs.dart';
+import '../settings.dart';
 
 class Reader extends ConsumerStatefulWidget {
   const Reader({
@@ -54,12 +57,15 @@ class _ReaderState extends ConsumerState<Reader> {
 
   final annotations = EditModel();
   Future<void> submit(Future<void> Function() action) async {
+    final log = ref.read(logProvider);
+    final t = context.t;
     try {
       await action();
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('editor.action_failed', '操作未提交', error: e, stackTrace: st);
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('未提交 · $e')));
+            .showSnackBar(SnackBar(content: Text(t.reader.notSaved(e: e))));
       }
     } finally {
       if (mounted) {
@@ -152,19 +158,24 @@ class _ReaderState extends ConsumerState<Reader> {
     String tip,
     VoidCallback? action, [
     bool selected = false,
-  ]) => IconButton(
-    tooltip: tip,
-    icon: Icon(icon, size: 20),
-    onPressed: action,
-    style: IconButton.styleFrom(
-      foregroundColor: selected ? teal : ink,
-      backgroundColor: selected ? mint : null,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
-    ),
-  );
+  ]) {
+    final p = context.colors;
+    return IconButton(
+      tooltip: tip,
+      icon: Icon(icon, size: 20),
+      onPressed: action,
+      style: IconButton.styleFrom(
+        foregroundColor: selected ? p.teal : p.ink,
+        backgroundColor: selected ? p.mint : null,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.colors;
+    final t = context.t;
     final score = widget.score;
     final source = ref.watch(rasterProvider(score.source));
     final files = ref.watch(archiveProvider) != null;
@@ -366,7 +377,7 @@ class _ReaderState extends ConsumerState<Reader> {
             );
             c.layout(Size(box.maxWidth - rail - panel, height));
             if (box.maxHeight < 130 || box.maxWidth < 280) {
-              return const Center(child: Text('请放大窗口'));
+              return Center(child: Text(t.app.resizeWindow));
             }
             return ListenableBuilder(
               listenable: c,
@@ -377,11 +388,11 @@ class _ReaderState extends ConsumerState<Reader> {
                   children: [
                     button(
                       Icons.remove_rounded,
-                      '缩小',
+                      t.reader.zoomOut,
                       () => c.scale(c.zoom / 1.25),
                     ),
                     PopupMenuButton<int>(
-                      tooltip: '缩放比例',
+                      tooltip: t.reader.zoomLevel,
                       onSelected: (v) => c.scale(v / 100),
                       itemBuilder: (_) => [
                         for (final i in [
@@ -410,24 +421,24 @@ class _ReaderState extends ConsumerState<Reader> {
                     ),
                     button(
                       Icons.add_rounded,
-                      '放大',
+                      t.reader.zoomIn,
                       () => c.scale(c.zoom * 1.25),
                     ),
                     button(
                       Icons.fit_screen_outlined,
-                      '适页',
+                      t.reader.fitPage,
                       () => c.fit(FitMode.page),
                       c.mode == FitMode.page,
                     ),
                     button(
                       Icons.swap_horiz_rounded,
-                      '适宽',
+                      t.reader.fitWidth,
                       () => c.fit(FitMode.width),
                       c.mode == FitMode.width,
                     ),
                     button(
                       Icons.gps_fixed_rounded,
-                      '调试定位点 (F8)',
+                      t.reader.debugLocator,
                       c.toggle,
                       c.debug,
                     ),
@@ -438,30 +449,35 @@ class _ReaderState extends ConsumerState<Reader> {
                     Container(
                       height: top,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        border: Border(bottom: BorderSide(color: line)),
+                      decoration: BoxDecoration(
+                        color: p.surface,
+                        border: Border(bottom: BorderSide(color: p.line)),
                       ),
                       child: Row(
                         children: [
                           Tooltip(
-                            message: '最近打开',
+                            message: t.reader.recent,
                             child: InkWell(
                               onTap: widget.onHome,
                               child: Brand(compact: !wide),
                             ),
                           ),
                           const SizedBox(width: 12),
-                          button(Icons.view_sidebar_outlined, '页面缩略图', () {
-                            setState(() => sidebar = !show);
-                            reveal();
-                          }, show),
+                          button(
+                            Icons.view_sidebar_outlined,
+                            t.reader.thumbnails,
+                            () {
+                              setState(() => sidebar = !show);
+                              reveal();
+                            },
+                            show,
+                          ),
                           if (wide) ...[
-                            const VerticalDivider(
+                            VerticalDivider(
                               indent: 18,
                               endIndent: 18,
                               width: 30,
-                              color: line,
+                              color: p.line,
                             ),
                           ],
                           Expanded(
@@ -477,8 +493,8 @@ class _ReaderState extends ConsumerState<Reader> {
                                           score.name,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: ink,
+                                          style: TextStyle(
+                                            color: p.ink,
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
@@ -490,12 +506,16 @@ class _ReaderState extends ConsumerState<Reader> {
                           if (enabled && sheet?.job != null)
                             button(
                               Icons.edit_note_rounded,
-                              '编辑标注',
+                              t.reader.editAnnotations,
                               toggleEditor,
                               editing,
                             ),
                           if (files)
                             ProjectMenu(run: writing ? null : runFileAction),
+                          if (box.maxWidth >= 520) ...[
+                            const LogButton(),
+                            const AppSettingsButton(),
+                          ],
                           if (enabled && wide)
                             Padding(
                               padding: const EdgeInsets.only(left: 8),
@@ -507,7 +527,11 @@ class _ReaderState extends ConsumerState<Reader> {
                                       : Icons.graphic_eq_rounded,
                                   size: 18,
                                 ),
-                                label: Text(running ? '识别中' : '识别乐谱'),
+                                label: Text(
+                                  running
+                                      ? t.reader.recognizing
+                                      : t.reader.recognize,
+                                ),
                               ),
                             )
                           else if (enabled)
@@ -515,7 +539,7 @@ class _ReaderState extends ConsumerState<Reader> {
                               running
                                   ? Icons.hourglass_top_rounded
                                   : Icons.graphic_eq_rounded,
-                              '识别乐谱',
+                              t.reader.recognize,
                               toggleRecognition,
                               recognition || running,
                             ),
@@ -527,12 +551,12 @@ class _ReaderState extends ConsumerState<Reader> {
                                 Icons.folder_open_rounded,
                                 size: 19,
                               ),
-                              label: const Text('打开'),
+                              label: Text(t.common.open),
                             )
                           else
                             button(
                               Icons.folder_open_rounded,
-                              '打开 PDF 或工程',
+                              t.reader.openFile,
                               widget.onOpen,
                             ),
                         ],
@@ -581,10 +605,20 @@ class _ReaderState extends ConsumerState<Reader> {
                                 () => editor.store.setPalette(score.id, value),
                                 only: {'project_settings'},
                               );
-                            } catch (e) {
+                            } catch (e, st) {
                               if (context.mounted) {
+                                ref
+                                    .read(logProvider)
+                                    .warning(
+                                      'editor.palette_failed',
+                                      '保存配色失败',
+                                      error: e,
+                                      stackTrace: st,
+                                    );
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('保存配色失败 · $e')),
+                                  SnackBar(
+                                    content: Text(t.reader.paletteFailed(e: e)),
+                                  ),
                                 );
                               }
                             }
@@ -604,10 +638,10 @@ class _ReaderState extends ConsumerState<Reader> {
                                       height: 46,
                                       child: Center(
                                         child: Text(
-                                          '页面  ·  $count',
-                                          style: const TextStyle(
+                                          t.reader.pageCount(count: count),
+                                          style: TextStyle(
                                             fontWeight: FontWeight.bold,
-                                            color: muted,
+                                            color: p.muted,
                                             fontSize: 13,
                                           ),
                                         ),
@@ -630,15 +664,15 @@ class _ReaderState extends ConsumerState<Reader> {
                                                 child: Center(
                                                   child: Container(
                                                     decoration: BoxDecoration(
-                                                      color: Colors.white,
+                                                      color: p.surface,
                                                       borderRadius:
                                                           BorderRadius.circular(
                                                             4,
                                                           ),
                                                       border: Border.all(
                                                         color: selected
-                                                            ? teal
-                                                            : line,
+                                                            ? p.teal
+                                                            : p.line,
                                                         width: selected ? 2 : 1,
                                                       ),
                                                     ),
@@ -655,6 +689,9 @@ class _ReaderState extends ConsumerState<Reader> {
                                                         index: i,
                                                         pixels: (112 * dpr)
                                                             .ceil(),
+                                                        log: ref.read(
+                                                          logProvider,
+                                                        ),
                                                       ),
                                                     ),
                                                   ),
@@ -664,8 +701,8 @@ class _ReaderState extends ConsumerState<Reader> {
                                                 '${i + 1}',
                                                 style: TextStyle(
                                                   color: selected
-                                                      ? teal
-                                                      : muted,
+                                                      ? p.teal
+                                                      : p.muted,
                                                   fontSize: 13,
                                                   fontWeight: selected
                                                       ? FontWeight.bold
@@ -683,7 +720,7 @@ class _ReaderState extends ConsumerState<Reader> {
                             ),
                           Expanded(
                             child: ColoredBox(
-                              color: const Color(0xffe2e8e8),
+                              color: p.canvas,
                               child: AnnotationLayer(
                                 view: c.view,
                                 marks: annotations.preview(visible),
@@ -706,6 +743,7 @@ class _ReaderState extends ConsumerState<Reader> {
                                     controller: c,
                                     source: source,
                                     index: index,
+                                    log: ref.read(logProvider),
                                     dragStart: !editing
                                         ? null
                                         : (pos) {
@@ -751,9 +789,9 @@ class _ReaderState extends ConsumerState<Reader> {
                                         );
                                         final pitch = await askValue(
                                           context,
-                                          '补漏 · 实际音高',
+                                          t.reader.addNoteTitle,
                                           'C4',
-                                          hint: '例如 G4、Bb3 或 F#4',
+                                          hint: t.reader.addNoteHint,
                                         );
                                         if (pitch != null && mounted) {
                                           await submit(() async {
@@ -808,12 +846,12 @@ class _ReaderState extends ConsumerState<Reader> {
                     Container(
                       height: bottom,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
-                      color: Colors.white,
+                      color: p.surface,
                       child: Row(
                         children: [
                           button(
                             Icons.chevron_left,
-                            '上一页',
+                            t.reader.previousPage,
                             index == 0 ? null : () => turn(index - 1),
                           ),
                           Text(
@@ -822,30 +860,28 @@ class _ReaderState extends ConsumerState<Reader> {
                           ),
                           button(
                             Icons.chevron_right,
-                            '下一页',
+                            t.reader.nextPage,
                             index + 1 == count ? null : () => turn(index + 1),
                           ),
                           const SizedBox(width: 10),
                           Text(
                             percent,
-                            style: const TextStyle(fontSize: 12, color: muted),
+                            style: TextStyle(fontSize: 12, color: p.muted),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               c.debug
                                   ? (c.hit == null
-                                        ? '定位模式 · 点击查看坐标'
-                                        : '${c.hit!.x.toStringAsFixed(2)}, ${c.hit!.y.toStringAsFixed(2)} pt')
-                                  : (wide
-                                        ? 'Ctrl + 滚轮缩放    ·    拖动平移    ·    ← → 翻页'
-                                        : ''),
+                                        ? t.reader.locatorHint
+                                        : t.reader.locatorPoint(
+                                            x: c.hit!.x.toStringAsFixed(2),
+                                            y: c.hit!.y.toStringAsFixed(2),
+                                          ))
+                                  : (wide ? t.reader.navigationHint : ''),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: muted,
-                              ),
+                              style: TextStyle(fontSize: 12, color: p.muted),
                             ),
                           ),
                           if (box.maxWidth > 580) _Revision(id: score.id),
@@ -867,26 +903,30 @@ class _Revision extends ConsumerWidget {
   const _Revision({required this.id});
   final String id;
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ref
-      .watch(revisionProvider(id))
-      .when(
-        data: (rev) => Tooltip(
-          message: '工作区 $id · 修订 $rev',
-          child: Row(
-            children: [
-              const Icon(Icons.check_circle_outline, size: 15, color: teal),
-              SizedBox(width: 5),
-              Text(
-                ref.watch(archiveStateProvider(id)).value == true
-                    ? '已写入工程文件'
-                    : '已在本机保存 · 未归档',
-                style: const TextStyle(fontSize: 12, color: teal),
-              ),
-              SizedBox(width: 8),
-            ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.colors;
+    final t = context.t;
+    return ref
+        .watch(revisionProvider(id))
+        .when(
+          data: (rev) => Tooltip(
+            message: t.reader.revisionTooltip(id: id, rev: rev),
+            child: Row(
+              children: [
+                Icon(Icons.check_circle_outline, size: 15, color: p.teal),
+                const SizedBox(width: 5),
+                Text(
+                  ref.watch(archiveStateProvider(id)).value == true
+                      ? t.reader.archived
+                      : t.reader.unarchived,
+                  style: TextStyle(fontSize: 12, color: p.teal),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ),
           ),
-        ),
-        error: (_, _) => const Text('本机状态不可用'),
-        loading: () => const Text('正在读取…'),
-      );
+          error: (_, _) => Text(t.reader.stateUnavailable),
+          loading: () => Text(t.reader.reading),
+        );
+  }
 }

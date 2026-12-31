@@ -5,9 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../app/providers.dart';
+import '../../../data/services/app_log.dart';
 import '../../../data/services/pdf_export.dart';
 import '../../../data/services/pdf_service.dart';
 import '../../../domain/library_repository.dart';
+import '../../../i18n/translations.g.dart';
+import '../../style.dart';
 import '../recognition/recognition_model.dart';
 import 'annotation_model.dart';
 import 'page_mask.dart';
@@ -19,30 +22,33 @@ class ProjectMenu extends StatelessWidget {
   const ProjectMenu({super.key, required this.run});
   final ValueChanged<FileAction>? run;
   @override
-  Widget build(BuildContext context) => PopupMenuButton<FileAction>(
-    tooltip: '保存工程与导出 PDF',
-    enabled: run != null,
-    onSelected: run,
-    icon: run == null
-        ? const Icon(Icons.hourglass_top_rounded, size: 19)
-        : const Icon(Icons.save_outlined, size: 21),
-    itemBuilder: (_) => [
-      for (final (action, label, keys) in const [
-        (FileAction.save, '保存工程', 'Ctrl+S'),
-        (FileAction.saveAs, '工程另存为…', 'Ctrl+Shift+S'),
-        (FileAction.export, '导出 PDF…', 'Ctrl+E'),
-      ])
-        PopupMenuItem(
-          value: action,
-          child: Row(
-            children: [
-              Expanded(child: Text(label)),
-              Text(keys, style: Theme.of(context).textTheme.bodySmall),
-            ],
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return PopupMenuButton<FileAction>(
+      tooltip: t.project.menuTooltip,
+      enabled: run != null,
+      onSelected: run,
+      icon: run == null
+          ? const Icon(Icons.hourglass_top_rounded, size: 19)
+          : const Icon(Icons.save_outlined, size: 21),
+      itemBuilder: (_) => [
+        for (final (action, label, keys) in [
+          (FileAction.save, t.project.saveProject, 'Ctrl+S'),
+          (FileAction.saveAs, t.project.saveProjectAs, 'Ctrl+Shift+S'),
+          (FileAction.export, t.project.exportPdf, 'Ctrl+E'),
+        ])
+          PopupMenuItem(
+            value: action,
+            child: Row(
+              children: [
+                Expanded(child: Text(label)),
+                Text(keys, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
           ),
-        ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 Future<void> projectAction(
@@ -54,7 +60,15 @@ Future<void> projectAction(
 ) async {
   final repo = ref.read(archiveProvider)!;
   final picker = ref.read(destinationProvider);
+  final log = ref.read(logProvider);
+  final t = context.t;
   final name = p.basenameWithoutExtension(score.name);
+  final exporting = action == FileAction.export;
+  final op = log.nextId(exporting ? 'export' : 'save');
+  final watch = Stopwatch()..start();
+  String? target;
+  String event(String suffix) =>
+      exporting ? 'project.export_$suffix' : 'project.save_$suffix';
   void notify(String value) {
     if (context.mounted) {
       ScaffoldMessenger.of(context)
@@ -62,15 +76,66 @@ Future<void> projectAction(
     }
   }
 
+  void cancelled(String reason, [Map<String, Object?> extra = const {}]) {
+    log.info(
+      event('cancelled'),
+      '已取消${exporting ? '导出' : '保存'}',
+      data: {
+        'op': op,
+        'workspace': score.id,
+        'reason': reason,
+        'duration_ms': watch.elapsedMilliseconds,
+        ...extra,
+      },
+    );
+  }
+
+  final actionLabel = exporting
+      ? '导出 PDF'
+      : action == FileAction.save
+      ? '保存工程'
+      : '工程另存为';
+  log.info(
+    event('started'),
+    '开始$actionLabel',
+    data: {
+      'op': op,
+      'workspace': score.id,
+      'name': score.name,
+      if (exporting) ...{
+        'staff': view.staff,
+        'voice': view.voice,
+        'hidden': view.hidden,
+      },
+      if (!exporting) 'save_as': action == FileAction.saveAs,
+    },
+  );
+
   try {
     if (action != FileAction.export) {
       final current = action == FileAction.save
           ? (await repo.link(score.id))?.target
           : null;
       final path = current ?? await picker(name, 'duoscore');
-      if (path == null) return;
+      if (path == null) {
+        cancelled('picker');
+        return;
+      }
+      target = path;
       final r = await repo.save(score.id, path, overwrite: current == null);
-      notify('修订 $r 已写入工程文件 · ${p.basename(path)}');
+      log.info(
+        'project.saved',
+        '工程已保存',
+        data: {
+          'op': op,
+          'workspace': score.id,
+          'revision': r,
+          'target': path,
+          'save_as': action == FileAction.saveAs,
+          'duration_ms': watch.elapsedMilliseconds,
+        },
+      );
+      notify(t.project.saved(revision: r, file: p.basename(path)));
       return;
     }
     final paths = ref.read(enginePathsProvider.future);
@@ -84,19 +149,22 @@ Future<void> projectAction(
       mask: (n, job) =>
           renderMask((workspace: score.id, page: n, job: job), score, raster),
     );
-    if (!context.mounted) return;
+    if (!context.mounted) {
+      cancelled('unmounted');
+      return;
+    }
     if (plan.warnings.isNotEmpty) {
       final proceed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('导出前检查 · ${plan.warnings.length} 页需留意'),
+          title: Text(t.project.preflightTitle(pages: plan.warnings.length)),
           content: SizedBox(
             width: 530,
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('将保留全部原页，仅导出当前可见的标注。未识别页保留原谱。'),
+                  Text(t.project.preflightBody),
                   const Divider(height: 26),
                   for (final warning in plan.warnings)
                     Padding(
@@ -110,45 +178,114 @@ Future<void> projectAction(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('返回处理'),
+              child: Text(t.project.backToEdit),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('按当前内容继续'),
+              child: Text(t.project.continueCurrent),
             ),
           ],
         ),
       );
-      if (proceed != true || !context.mounted) return;
+      if (proceed != true || !context.mounted) {
+        cancelled('warnings', {'warnings': plan.warnings.length});
+        return;
+      }
     }
     final preview = await plan.render((await paths).python);
     final source = PdfRasterCache(preview.file.path);
     try {
-      if (!context.mounted) return;
+      if (!context.mounted) {
+        cancelled('unmounted');
+        return;
+      }
       final accept = await showDialog<bool>(
         context: context,
-        builder: (_) => _Preview(source, plan),
+        builder: (_) => _Preview(source, plan, log: log),
       );
-      if (accept != true || !context.mounted) return;
-      final path = await picker('$name-简谱', 'pdf');
-      if (path == null) return;
+      if (accept != true || !context.mounted) {
+        cancelled('preview');
+        return;
+      }
+      final path = await picker(t.project.exportFileName(name: name), 'pdf');
+      if (path == null) {
+        cancelled('picker');
+        return;
+      }
+      target = path;
       await preview.publish(path);
-      notify('已导出 ${plan.pages.length} 页 · ${p.basename(path)}');
+      log.info(
+        'project.exported',
+        'PDF 已导出',
+        data: {
+          'op': op,
+          'workspace': score.id,
+          'revision': plan.revision,
+          'pages': plan.pages.length,
+          'warnings': plan.warnings.length,
+          'target': path,
+          'duration_ms': watch.elapsedMilliseconds,
+        },
+      );
+      notify(
+        t.project.exported(pages: plan.pages.length, file: p.basename(path)),
+      );
     } finally {
       await source.close();
       await preview.close();
     }
-  } on FileSystemException {
-    notify('写入失败，请检查文件是否被占用、目录权限和可用磁盘空间。');
-  } on LibraryError catch (e) {
+  } on FileSystemException catch (e, st) {
+    log.error(
+      event('failed'),
+      '$actionLabel失败',
+      data: {
+        'op': op,
+        'workspace': score.id,
+        'reason': '写入文件失败',
+        'target': ?target,
+        'duration_ms': watch.elapsedMilliseconds,
+      },
+      error: e,
+      stackTrace: st,
+    );
+    notify(t.project.writeFailed);
+  } on LibraryError catch (e, st) {
+    log.error(
+      event('failed'),
+      '$actionLabel失败',
+      data: {
+        'op': op,
+        'workspace': score.id,
+        'reason': e.message,
+        'target': ?target,
+        'duration_ms': watch.elapsedMilliseconds,
+      },
+      error: e,
+      stackTrace: st,
+    );
     notify(e.message);
+  } catch (e, st) {
+    log.error(
+      event('failed'),
+      '$actionLabel失败',
+      data: {
+        'op': op,
+        'workspace': score.id,
+        'target': ?target,
+        'duration_ms': watch.elapsedMilliseconds,
+      },
+      error: e,
+      stackTrace: st,
+    );
+    rethrow;
   }
 }
 
 class _Preview extends StatefulWidget {
-  const _Preview(this.source, this.plan);
+  const _Preview(this.source, this.plan, {this.log});
   final RasterSource source;
   final ExportPlan plan;
+  final AppLog? log;
   @override
   State<_Preview> createState() => _PreviewState();
 }
@@ -160,6 +297,8 @@ class _PreviewState extends State<_Preview> {
     final plan = widget.plan,
         g = plan.score.pages[index],
         count = plan.pages.length;
+    final p = context.colors;
+    final t = context.t;
     return Dialog(
       child: SizedBox(
         width: 900,
@@ -171,18 +310,21 @@ class _PreviewState extends State<_Preview> {
                 children: [
                   Expanded(
                     child: Text(
-                      '导出预览　修订 ${plan.revision} · ${plan.count} 个标注',
+                      t.project.previewTitle(
+                        revision: plan.revision,
+                        count: plan.count,
+                      ),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
                   IconButton(
-                    tooltip: '上一页',
+                    tooltip: t.project.previousPage,
                     onPressed: index > 0 ? () => setState(() => index--) : null,
                     icon: const Icon(Icons.chevron_left),
                   ),
                   Text('${index + 1} / $count'),
                   IconButton(
-                    tooltip: '下一页',
+                    tooltip: t.project.nextPage,
                     onPressed: index + 1 < count
                         ? () => setState(() => index++)
                         : null,
@@ -193,7 +335,7 @@ class _PreviewState extends State<_Preview> {
             ),
             Expanded(
               child: ColoredBox(
-                color: const Color(0xffe3e9e9),
+                color: p.canvas,
                 child: InteractiveViewer(
                   key: ValueKey(index),
                   maxScale: 5,
@@ -206,6 +348,7 @@ class _PreviewState extends State<_Preview> {
                           source: widget.source,
                           index: index,
                           pixels: (g.width * 3).round().clamp(512, 3072),
+                          log: widget.log,
                         ),
                       ),
                     ),
@@ -220,12 +363,12 @@ class _PreviewState extends State<_Preview> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(context, false),
-                    child: const Text('取消'),
+                    child: Text(t.common.cancel),
                   ),
                   const SizedBox(width: 12),
                   FilledButton(
                     onPressed: () => Navigator.pop(context, true),
-                    child: const Text('导出 PDF'),
+                    child: Text(t.project.exportPdfAction),
                   ),
                 ],
               ),

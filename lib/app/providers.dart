@@ -6,18 +6,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/repositories/local_library.dart';
+import '../data/services/app_log.dart';
 import '../data/services/pdf_service.dart';
 import '../domain/library_repository.dart';
+import '../i18n/translations.g.dart';
 
 final pickerProvider = Provider<Future<String?> Function()>(
   (ref) => () async {
     final file = await openFile(
-      acceptedTypeGroups: const [
+      acceptedTypeGroups: [
         XTypeGroup(
-          label: 'PDF 乐谱与 DuoScore 工程',
+          label: t.app.filePicker.pdfOrProject,
           extensions: ['pdf', 'duoscore', 'bak'],
         ),
-        XTypeGroup(label: 'DuoScore 工程', extensions: ['duoscore', 'bak']),
+        XTypeGroup(
+          label: t.app.filePicker.project,
+          extensions: ['duoscore', 'bak'],
+        ),
       ],
     );
     return file?.path;
@@ -25,8 +30,12 @@ final pickerProvider = Provider<Future<String?> Function()>(
 );
 
 final libraryProvider = Provider<LibraryRepository>(
-  (ref) => throw StateError('缺少工作区配置'),
+  (ref) => throw StateError(t.app.errors.missingWorkspace),
 );
+
+/// The composition root overrides this with the process-wide logger created in
+/// `main`. Tests can override it with an in-memory logger to inspect events.
+final logProvider = Provider<AppLog>((ref) => AppLog.inMemory());
 final recentProvider = StreamProvider.autoDispose(
   (ref) => ref.watch(libraryProvider).recent(),
 );
@@ -63,7 +72,9 @@ final destinationProvider = Provider<Future<String?> Function(String, String)>(
       suggestedName: '$name.$ext',
       acceptedTypeGroups: [
         XTypeGroup(
-          label: ext == 'pdf' ? 'PDF 文档' : 'DuoScore 工程',
+          label: ext == 'pdf'
+              ? t.app.filePicker.pdfDocument
+              : t.app.filePicker.project,
           extensions: [ext],
         ),
       ],
@@ -72,7 +83,7 @@ final destinationProvider = Provider<Future<String?> Function(String, String)>(
     if (p.extension(location.path).isNotEmpty) return location.path;
     final path = '${location.path}.$ext';
     if (await File(path).exists()) {
-      throw LibraryError('同名文件已存在，请指定带 .$ext 扩展名的文件名。');
+      throw LibraryError(t.app.errors.duplicateFile(ext: ext));
     }
     return path;
   },

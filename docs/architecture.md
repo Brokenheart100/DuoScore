@@ -96,7 +96,7 @@ P1 使用 pdfrx 和 PDFium 读取并渲染页面，`lib/domain/page_geometry.dar
 
 ### P4 基础标注
 
-[布局引擎](../lib/domain/engines/layout/annotations.dart)以系统、引擎字形 ID 与符头框识别共享符头，合并引用及声部。没有字形证据时保留独立 ID。按系统和和弦 ID 分组，各成员保留原谱表。按实际音高降序纵排，用局部线间距的 1.15 倍作为数字高度，限制为 5–18 pt。缺少线间距时回退到符头高度。优先放在下方，同列分开，页底空间不足时换到上方。
+[布局引擎](../lib/domain/engines/layout/annotations.dart)以系统、引擎字形 ID 与符头框识别共享符头，合并引用及声部。没有字形证据时保留独立 ID。按系统和和弦 ID 分组，各成员保留原谱表。按原谱符头的纵坐标从上到下排列，用局部线间距的 1.15 倍作为数字高度，限制为 5–18 pt。缺少线间距时回退到符头高度。优先放在下方，同列纵排，页底空间不足时换到上方。
 
 [叠加画笔](../lib/ui/features/editor/painters/mark_painter.dart)使用自绘矢量路径。数字、升降号和八度点共用领域层的组合边界与坐标变换。鼠标命中先检查符头，再检查独立数字边界。高亮、临时对照和页内筛选只保留在阅读会话，配色模式按工作区保存。
 
@@ -105,9 +105,9 @@ P1 使用 pdfrx 和 PDFium 读取并渲染页面，`lib/domain/page_geometry.dar
 ### P5 排版过程
 
 1. [识别预处理](../assets/omr/prepare_page.py)将原稿灰度 <240 的像素标为占用，按页和批次保存 zlib 压缩掩模及变换。旧批次首次主动排版由 PDFium 补图。[独立 Isolate](../lib/data/services/layout_service.dart)解压并构建[积分图和空间索引](../lib/domain/engines/collision/occupancy.dart)。超过 1200 万像素时按块做逻辑或，保留细线。用带安全距离的矩形查询原稿，标注互相避让时双方各留间距。
-2. 用局部谱线间距确定候选距离与字号，用同一字体度量生成数字、变音和点的边界。和弦先整体布局，成员按音高从高到低。单独保留每个成员的命中区域。
+2. 用局部谱线间距确定候选距离与字号，用同一字体度量生成数字、变音和点的边界。同谱表同小节中，起音偏移一致且横距不超过 1.5 个谱线间距的声部临时合为一列。起音证据不全时横距上限收紧到半个间距。按原谱符头纵坐标排序，保留和弦、声部和编辑身份。单独保留每个成员的命中区域。
 3. 在下方、上方、谱表间及允许的水平范围内生成候选。剔除越界、碰到原稿或锁定项、低于最小字号的方案。优先满足硬约束，再比较离锚点的距离、水平偏移、换边、基线变化和缩小幅度。
-4. [排版引擎](../lib/domain/engines/layout/adaptive.dart)先估算可容纳最多单音的共同基线，随后按谱表、横纵坐标和 ID 依次选取评分最低的合法位置。智能模式在允许换边时优先将同列独立高声部放到上方。整组移动和弦，范围外、人工定位和锁定组作为固定障碍。有限搜索找不到解时保留 ID 和锚点，写入原稿、邻近标注或几何限制导致的疑点。
+4. [排版引擎](../lib/domain/engines/layout/adaptive.dart)先估算可容纳最多单音的共同基线，随后按谱表、横纵坐标和 ID 依次选取评分最低的合法位置。同列整体避让和换边，错开的符头分别遵守水平偏移上限。局部重排考虑同列已固定标注的上下顺序。范围外、人工定位和锁定组作为固定障碍。有限搜索找不到解时保留 ID 和锚点，写入原稿、邻近标注或几何限制导致的疑点。
 5. 画布与导出共用页面级绘制描述，字体替换须重新测量并提示。冲突、选框、高亮、辅助线只存在于编辑图层。
 
 [排版设置](../lib/ui/features/editor/layout_dialog.dart)通过 [LayoutRepository](../lib/data/repositories/layout_repository.dart)按组、小节、页或全谱重排。参数版本 1 存在 styles 的 layout/page 和 layout/组ID 下。先在事务外计算各页，再校验工程修订和活动批次，一次提交全部目标页、参数、掩模、标注、疑点和一次修订递增。范围外记录保持原值。音乐校对时按当前批次的页设置与局部覆盖重新计算。Riverpod 监听当前页和全谱疑点。详见 [P5 验收](verification/P5.md)。
@@ -136,8 +136,8 @@ P1 使用 pdfrx 和 PDFium 读取并渲染页面，`lib/domain/page_geometry.dar
 
 ### 4.1 P3 的音乐上下文与校正
 
-- [页面预处理](../assets/omr/prepare_page.py)提取水平、可见、已知字体的高低谱号字形原点。[解析器](../lib/data/services/note_parser.dart)在局部谱表中心上下一个谱线间距附近匹配谱号，容差为 0.32 个间距。旋转页、无可靠字形或同位冲突时跳过。Java 适配器增加谱号、调号事件 ID 和延音起点，旧 TSV 仍可读。
-- [音乐上下文](../lib/domain/use_cases/score_music.dart)依次处理系统、横坐标、同位符头。人工谱号优先，存在新 PDF 字形时可复核普通高低谱号。冲突保留疑点和引擎原值。按谱表、小节、自然音级与八度跟踪临时记号，延音按来源 ID 继承键盘实际音高。Audiveris 的 alteration 已解析，八度线另行处理。其他输入可以用 alterResolved 和 shiftResolved 显式标记解析状态。
+- [页面预处理](../assets/omr/prepare_page.py)提取水平可见的 SMuFL 和标准 Unicode 高低谱号字形原点，与符头字体投票分离。[解析器](../lib/data/services/note_parser.dart)在局部谱表中心上下一个谱线间距附近匹配谱号，容差为 0.32 个间距。旋转页、无可靠字形或同位冲突时跳过。[Java 适配器](../assets/omr/DuoExtract.java)按实际谱表和符头横坐标查找 Audiveris 谱号，沿谱线中轴采样原图，忽略谱线像素，用多档大小的 Bravura 高、低音谱号模板补查换号。TSV 追加引擎谱号横坐标、图像谱号和位置、小节内起音时间。解析器 v3 仍可读旧 TSV。
+- [音乐上下文](../lib/domain/use_cases/score_music.dart)依次处理系统、横坐标、同位符头。[谱号时间线](../lib/domain/engines/geometry/clef.dart)在各系统各谱表中独立生效，按位置比较引擎、图像与 PDF 证据。人工修正持续到下一明确事件，换号时按新谱号和线间位置重算音级，应用调号、临时变音和八度线。冲突保留疑点和引擎原值。按谱表、小节、自然音级与八度跟踪临时记号，延音按来源 ID 继承键盘实际音高。Audiveris 的 alteration 已解析，八度线另行处理。其他输入可以用 alterResolved 和 shiftResolved 显式标记解析状态。
 - [唱名转换器](../lib/domain/engines/notation/notation.dart)用音名级差确定数字和八度组，半音差确定升降量。首调需要确认参考音，调号改变后重新核对候选。唱名以本页小节为边界，存储为左闭右开区间。不同页的引擎小节编号独立，当前不推断跨页延音和唱名延续。
 - [音乐数据访问层](../lib/data/database/music_store.dart)把初始推导结果和疑点写入识别页事务。旧库首次读取时按页补齐。编辑时在事务外重放本页上下文，按稳定 ID 比较结果，只写入变化项。事务检查活动批次和工作区修订，更新校正、事件、疑点和修订。失败整体回滚。Riverpod [校对模型](../lib/ui/features/music/music_model.dart)只刷新当前批次的音乐数据。
 
@@ -205,3 +205,105 @@ example.duoscore                 ZIP 容器
 - [Audiveris](../lib/data/services/audiveris.dart) 初始化读取 5.11.0 JAR 目录。每个候选在读取缓存或启动 Java 前检查对应字体资源，缺少或空资源按候选记录。手动模式报告具体资源，自动模式允许其他候选继续并保留疑点。模板更改不影响已归档结果。
 - 进度订阅跟随界面自动释放。关闭队列会等待在途任务结束和检查点落库。广播流停止发送后不等待暂停中的界面订阅恢复，避免从阅读器返回首页后关闭卡住。PDF 导出沿用受控子进程和隔离环境的启动路径，超时或失败时清理预览目录。
 - [正式入口](../lib/main.dart)与[测量入口](../tool/verification/p8_window.dart)分开构建。测量入口使用同一阅读器、图层和缓存。打包前重新构建正式入口，核对原生 DLL 和随包脚本，解压到空目录后再验收。[离线部署](offline.md)和[复测说明](verification/P8.md)。
+
+<a id="logging"></a>
+## 7. 运行日志与诊断
+
+应用采用 Talker 5.4.4 记录本机运行诊断，选型与取舍见 [ADR-0003](decisions/0003-talker-logging.md)。日志只写本机、不上传，默认不记录原谱内容、音符、工程数据或凭据；只保留事件字段、耗时、本机路径与异常。`.duoscore` 工程包不包含日志。
+
+```mermaid
+flowchart LR
+  A["AppLog 门面 / 全局错误钩子 / Riverpod 观察者"] -->|"AppEventLog + level"| T["Talker"]
+  T --> H["内存历史（上限 2000 条）"]
+  H --> S["应用内 TalkerScreen"]
+  T --> C["控制台（仅非 release 构建）"]
+  T -->|"TalkerObserver"| F["JSONL 串行写入队列"]
+  F --> L["数据目录 / logs / duoscore.log（2 MiB × 4 轮转）"]
+```
+
+- 组合根 [main.dart](../lib/main.dart) 在解析数据目录后创建 [AppLog](../lib/data/services/app_log.dart)，写入 `<数据目录>/logs/duoscore.log`，再通过 `logProvider`、`LoggingProviderObserver` 注入 [logging.dart](../lib/app/logging.dart) 的错误钩子与观察者。`DUOSCORE_DATA_DIR` 只替换数据目录，日志随之位于其 `logs/` 子目录。
+- 平台退出请求触发 `DuoScore.onClose` 时，先记 `app.stopping`，依次关闭识别队列与数据库后记 `app.stopped`，并等待 `AppLog.close()` 排空写入队列。普通窗口关闭或强制结束进程可能不经过该回调（沿用原有 `AppLifecycleListener` 路径）；由于每行写入即刷新，仍会保留之前的事件，最多丢失在途一行。启动外层异常在记录 `app.start_failed` 后仍显示原有失败页并写 `stderr`。
+- 每次进程启动生成 `session`（如 `s20261231-185012-a1b2`），每条记录带递增 `seq`。打开、保存、导出各用 `op`（`open-1`、`save-1`、`export-1`）关联开始、成功、失败或取消；识别用写入数据库的批次 `job` 关联任务与逐页事件。打开事件附带入口 `entry`：`cli`、`picker` 或 `recent`。
+- 结构化字段直接写在事件上。`AppLog` 自身与观察者都吞掉格式化/写入异常；观察者回调不向 Talker 抛错。`AppLog` 仅在门面层而非 `lib/domain` 使用，领域算法保持纯 Dart。
+
+### 7.1 事件
+
+事件名为点分小写：第一段是类别，也用作 Talker 过滤键与应用内标题。级别遵循 `error`（不变量破坏）、`warning`（已降级/单页失败）、`info`（重要业务事件与完成）、`debug`（仅诊断细节）语义。
+
+| 类别 | 事件 | 关键字段 |
+| --- | --- | --- |
+| `app` | `starting`, `started`, `start_failed`, `stopping`, `stopped`, `stop_failed`, `flutter_error`, `platform_error`, `file_picker_failed` | `data_dir`, `log_dir`, `pid`, `os`, `initial_path`, `recovered_pages`, `bundled_engine`, `library`, `context` |
+| `library` | `open_started`, `open_succeeded`, `open_failed`, `open_cancelled`, `open_discarded`, `open_conflict` | `op`, `entry`, `kind`（`pdf`/`project`/`workspace`）, `path`, `workspace`, `name`, `pages`, `duration_ms`, `reason`，冲突另含 `local_revision`, `archive_revision`, `decision` |
+| `recognition` | `started`, `rejected`, `init_failed`, `resume_checked`, `page_started`, `page_completed`, `page_failed`, `page_skipped`, `finished`, `failed`, `cancelled`, `action_failed`, `settings_failed` | `job`, `workspace`, `pages`, `resume`, `mode`, `dpi`, `early`, `timeout`, `page`, `template`, `status`, `trials`, `cache_hits`, `trial_errors`, `error_code`, `reason`, `state`, `completed`, `failed`, `duration_ms`, `action`, `provider` |
+| `project` | `save_started`, `saved`, `save_failed`, `save_cancelled`, `export_started`, `exported`, `export_failed`, `export_cancelled` | `op`, `workspace`, `name`, `revision`, `target`, `save_as`, `staff`, `voice`, `hidden`, `pages`, `warnings`, `reason`, `duration_ms` |
+| `render` | `failed` | `page`, `pixels`, `source`, `reason`（`empty` 时无异常） |
+| `riverpod` | `provider_failed` | `provider` |
+| `editor` | `action_failed`, `palette_failed`, `layout_failed`, `merge_failed` | 视入口附带 `action`, `workspace`, `page`, `scope`, `batch` |
+| `music` | `edit_failed` | `workspace`, `page` |
+
+不记录的示例：悬停、滚动、翻页、选框拖动、逐键输入、每次成功的单音编辑、PDF 文本或谱面内容。识别引擎的原始标准输出/错误仍留在任务目录的 `$label.log`；队列只记录作业/页级结果、选中模板、候选数、缓存命中、耗时与失败候选的错误摘要。页面渲染在抛出异常和返回空图像时都记 `render.failed`；导出预览的渲染同样记录。全局错误钩子记录 Flutter 框架错误与未捕获异步错误后，Flutter 框架错误仍链接原处理器（默认红屏/控制台输出保留）；Riverpod 只记录 provider 失败，不记录 add/update/dispose。
+
+### 7.2 JSONL 记录
+
+每行一个 JSON 对象。字段样例（实际字段随事件变化）：
+
+```json
+{"ts":"2026-12-31T10:50:12.345Z","seq":12,"level":"warning","event":"recognition.page_failed","category":"recognition","session":"s20261231-185012-a1b2","message":"第 3 页识别失败","job":"1798714853513721-78140227","workspace":"8f3a...","page":3,"status":"failed","template":"auto","reason":"[engine] 第 3 页识别失败","error_code":"engine","duration_ms":8421,"error_type":"RecognitionFailure","error":"[engine] 第 3 页识别失败","stack":"#0 ..."}
+```
+
+- 公共字段：`ts`（UTC ISO 8601）、`seq`（进程内递增）、`level`（`debug`/`info`/`warning`/`error`/`critical`）、`event`、`category`、`session`、`message`（人读消息，不含字段串）。
+- 有异常时附 `error_type`、`error`、`stack`；非 Error/Exception 的抛出值只把文本附在显示消息中。保留字段名冲突时，业务字段改写到 `field_<name>`。
+- 文件追加写入，单行写完即刷新；首次写入时若现有文件 + 新行超过 2 MiB 则轮转，保留 `duoscore.log.1`–`.4`（`.1` 最新），总量上限约 10 MiB。目录不可写或磁盘满时本次运行停用文件输出，控制台与内存历史继续工作。
+- 应用内 `TalkerScreen` 只展示本进程的内存历史（上限 2000 条）；跨启动历史只在 JSONL 文件中。“Share logs file”导出的是格式化后的本次内存历史，不是 JSONL；查看完整历史应读取日志文件。应用内列表由 [logs.dart](../lib/ui/features/logs.dart) 通过嵌套 `material_ui.MaterialApp` 承载，因为 `talker_flutter` 5.4.4 的界面依赖 `material_ui` 的本地化与主题，而本应用其余界面仍使用 `flutter/material`。
+- `logProvider` 在测试中默认返回 `AppLog.inMemory()`，需要断言日志的测试覆盖为内存记录器；JSONL、轮转、错误钩子、Riverpod 观察者、打开流程、识别队列与日志查看器测试见 `test/logging_test.dart`、`test/log_viewer_test.dart`。
+
+<a id="theming"></a>
+## 8. 外观主题与国际化
+
+主题与语言设置在同一处管理，选型与取舍见 [ADR-0004](decisions/0004-theme-and-i18n.md)。两者都可即时切换并保存在本机，不改变工程数据、识别结果或日志格式。
+
+### 8.1 色板与主题
+
+[style.dart](../lib/ui/style.dart) 定义语义色板 `AppPalette extends ThemeExtension<AppPalette>`，界面通过 `context.colors` 读取；[buildAppTheme](../lib/ui/style.dart) 按亮度生成 `ThemeData`：设置 `ColorScheme`（primary/onPrimary/surface/onSurface/outline/error）、`scaffoldBackgroundColor`、对话框/弹出菜单/底部面板/分割线/文本选择颜色，并挂载对应色板。Material 按钮、输入框、Chip、SnackBar、Dialog 与菜单因此自动适配；自绘组件和自定义背景显式取色。
+
+| 语义 | 浅色 | 深色 | 用途 |
+| --- | --- | --- | --- |
+| `paper` | `#f7f9f8` | `#0f1716` | 页面/Scaffold 背景 |
+| `surface` | `#ffffff` | `#162422` | 顶栏、底栏、卡片、面板、对话框 |
+| `ink` | `#192f32` | `#e7f0ee` | 主要文字与图标 |
+| `muted` | `#586c71` | `#9fb3af` | 次要文字与占位 |
+| `teal` / `onTeal` | `#116b60` / 白 | `#5fd6c2` / `#04211d` | 品牌、主操作、选中态 |
+| `line` | `#dce4e2` | `#3a5450` | 边框与分割线 |
+| `mint` | `#def2eb` | `#173a34` | 选中/柔和强调背景 |
+| `hero` | `#e0f1ea` | `#173029` | 首页主卡片背景 |
+| `canvas` | `#e2e8e8` | `#0b1110` | 阅读器与导出预览画布底 |
+| `page` | 白 | 白 | 始终白色的 PDF 纸面 |
+| `warning` / `error` / `danger`+`onDanger` | `#a34418` / `#b3261e` / `#9c3727`+白 | `#ffb36b` / `#ff9e8e` / `#9c3727`+白 | 警示、错误文字、错误横幅 |
+| `shadow` | `#280e242d` | `#99000000` | 纸面投影 |
+
+**白纸边界。** PDF 页面及其上的简谱数字、符头框、选择/悬停/问题强调、布局选框与坐标标记始终画在白色纸面上，颜色固定，不随应用主题反转（[mark_painter.dart](../lib/ui/features/editor/painters/mark_painter.dart)、[heads_overlay.dart](../lib/ui/features/recognition/heads_overlay.dart) 的 `_Boxes`、[viewport.dart](../lib/ui/features/editor/viewport.dart) 的 `LocatorPainter`、首页 `_Sheets` 插画）；只有纸外画布底、投影、缩略图外框与面板跟随色板。Talker 日志查看器是独立的嵌套 `material_ui` 应用，继续使用固定的深色控制台主题；只把标题和返回提示本地化。
+
+### 8.2 设置与持久化
+
+- [app_settings.dart](../lib/app/app_settings.dart)：`AppSettings(themeMode: ThemeMode.system, locale: AppLocale.zh)`；`parseThemeMode`/`parseAppLocale` 校验未知值并回退默认；`AppSettingsStore` 抽象由 `PrefsSettingsStore`（`SharedPreferencesAsync`）实现，测试用 `MemorySettingsStore`。键为 `appearance.themeMode`（`system`/`light`/`dark`）与 `appearance.locale`（`zh`/`en`）。
+- [main.dart](../lib/main.dart) 在创建日志后读取偏好为 `initialSettings`，调用 `LocaleSettings.setLocale` 并记录 `app.settings_loaded`；`ProviderScope` 用 `appSettingsProvider.overrideWith` 注入控制器与同一存储。偏好读取失败回退默认值；写入失败保留本次会话的内存选择。
+- [DuoScore.build](../lib/app/duoscore.dart) 监听 `appSettingsProvider`，把 `theme`/`darkTheme`/`themeMode` 与 `locale`/`supportedLocales`/`localizationsDelegates` 交给 `MaterialApp`。默认主题跟随 Windows；默认语言固定为简体中文（不跟随系统语言），避免既有中文工作流与测试在英文系统上意外切换。
+- [settings.dart](../lib/ui/features/settings.dart) 的 `AppSettingsButton` 打开 `AppSettingsDialog`：`ChoiceChip` 选择 跟随系统/浅色/深色 与 简体中文/English，点击即调用控制器并重建整个应用。首页右上角始终显示日志与设置入口（窄于 660 时日志按钮只显示图标）；阅读器顶栏在宽度 ≥ 520 时显示日志与设置图标，更窄时隐藏以避免裁剪，回首页仍可进入设置。
+
+### 8.3 Slang 生成与运行时
+
+- 依赖 `slang` 4.19.4、`slang_flutter` 4.19.0；[slang.yaml](../slang.yaml) 配置 `base_locale: zh`、`fallback_strategy: none`、`namespaces: true`、`lazy: false`、`enum_name: AppLocale`、`translate_var: t`。翻译文件为 `lib/i18n/<namespace>_<locale>.i18n.json`，命名空间包括 `common`、`app`、`library`、`logs`、`settings`、`reader`、`project`、`editor`、`recognition`、`music`。修改任一 JSON 后执行 `dart run slang` 重新生成并提交 `lib/i18n/translations*.g.dart`；`fallback_strategy: none` 使缺键在生成阶段失败。可用 `dart run slang analyze` 检查未使用/缺失键，`dart run slang normalize` 按基础语言排序。
+- 默认语言为 `AppLocale.zh`（base locale），生成代码导出 `TranslationProvider`、`context.t`、全局 `t`、`LocaleSettings`、`AppLocaleUtils`。`DuoScore` 在内部用 `TranslationProvider` 包裹 `Builder`，因此直接 `pumpWidget(DuoScore)` 的测试与集成脚本也有翻译上下文；`MaterialApp.locale` 取 `settings.locale.flutterLocale`，`supportedLocales` 为 `AppLocaleUtils.supportedLocales`。组件使用 `context.t`（语言切换时自动重建）；模型、服务与顶层 helper 无法取得 `BuildContext` 时使用全局 `t`（由 `LocaleSettings` 驱动，非组件代码在事件回调时读取当前语言）。`TalkerScreen` 所在的嵌套 `material_ui` 应用不继承外层 Slang，只接收已本地化的标题与返回提示。
+- 直接 pump 使用 `context.t` 的自定义组件时需自行包一层 `TranslationProvider`（如 `test/log_viewer_test.dart`）；直接 pump `DuoScore` 的测试无需改动。测试中切换语言后应在清理阶段恢复 `LocaleSettings.setLocale(AppLocale.zh)`。
+
+### 8.4 覆盖范围与限制
+
+- 已本地化：首页、阅读器顶栏/底栏、缩略图轨、标注栏与全谱疑点、编辑标注面板、合并预览、排版对话框、音高校对与编辑对话框、识别面板、符头详情、保存/导出菜单与预检/预览对话框、错误横幅、文件选择器标签、设置对话框、日志查看器标题/返回提示，以及 UI 层产生的校验、兜底与提示文案。中文默认值与既有文案逐字一致；英文提供完整对应键。
+- 仍为中文诊断（本次不改数据/归档契约）：`lib/domain/**` 与 `lib/data/**` 产生的异常与警告文本（`LibraryError.message`、`RecognitionFailure` 及其持久化的 `recognition_pages.failure`、识别模板试验错误、`pdf_export.dart` 的预检警告）；领域枚举标签（`Problem.label`、`RecognitionStatus.label`、`Placement`/`LayoutScope`/`StyleScope` 等）；识别进度中的引擎阶段原文（“检查引擎/准备页面/提交识别结果/渲染页面”，回退原文显示）；Talker 日志正文与 `TalkerScreen` 内置英文按钮。英文界面在错误、领域标签与日志中会混有中文；完整解决需要稳定错误码/枚举标签映射与旧归档兼容迁移（见 ADR-0004）。
+- 首页最近打开时间仍为 ISO 风格本地时间字符串截断，未按语言格式化；无复数规则、RTL 或中文/英文以外语言。
+
+### 8.5 验证
+
+- `test/appearance_i18n_test.dart`：浅/深色关键配色对比度（主要文字、次要文字、强调、警示、错误与危险横幅 ≥ 4.5:1，白纸保持白色）；`buildAppTheme` 的扩展/色板/色板角色；偏好解析、未知值回退与写入次数；全部 `*_zh.i18n.json` 与 `*_en.i18n.json` 的键集合与非空值一致；`AppLocale`/Flutter 本地化代理支持 zh/en；真实 `DuoScore` 以深色英文启动，打开设置后切换为简体中文与浅色并写入偏好。
+- 既有 `test/reader_test.dart`、`test/log_viewer_test.dart`、`test/logging_test.dart` 与集成测试断言的中文默认值保持不变；`test/log_viewer_test.dart` 增加了 `TranslationProvider` 包装。
+- 视觉与持久化验收：Windows Release 构建后在真实窗口中分别查看浅色/深色、简体中文/English，并重启确认主题与语言恢复，记录见[外观与语言验收记录](verification/appearance-i18n.md)。

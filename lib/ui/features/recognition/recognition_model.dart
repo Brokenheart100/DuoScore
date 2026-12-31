@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../app/providers.dart';
 import '../../../data/repositories/recognition_queue.dart';
 import '../../../data/services/audiveris.dart';
 import '../../../domain/library_repository.dart';
 import '../../../domain/recognition.dart';
 import '../../../domain/recognition_status.dart';
+import '../../../i18n/translations.g.dart';
 
 final queueProvider = Provider<RecognitionQueue?>((_) => null);
 final progressProvider = StreamProvider.autoDispose<JobProgress?>(
@@ -58,12 +60,29 @@ class RecognitionModel extends Notifier<String?> {
   String? build() => null;
   RecognitionQueue get queue => ref.read(queueProvider)!;
   void dismiss() => state = null;
-  Future<void> _guard(Future<void> Function() action) async {
+  Future<void> _guard(String action, Future<void> Function() run) async {
+    final log = ref.read(logProvider);
     state = null;
     try {
-      await action();
-    } catch (e) {
-      if (ref.mounted) state = RecognitionQueue.describe(e);
+      await run();
+    } catch (e, st) {
+      final message = RecognitionQueue.describe(e);
+      // Queue rejections and task failures are already logged with their job
+      // or workspace context; only log errors that happen before the queue.
+      if (!(action == 'start' && e is RecognitionFailure)) {
+        log.warning(
+          'recognition.action_failed',
+          '识别操作失败',
+          data: {
+            'action': action,
+            'reason': message,
+            if (e is RecognitionFailure) 'error_code': e.code,
+          },
+          error: e,
+          stackTrace: st,
+        );
+      }
+      if (ref.mounted) state = message;
     }
   }
 
@@ -76,7 +95,7 @@ class RecognitionModel extends Notifier<String?> {
     int? dpi,
     double? early,
     int? timeout,
-  }) => _guard(() async {
+  }) => _guard('configure', () async {
     final changed = Map.of(current.overrides);
     if (page != null) {
       if (override == 'inherit') {
@@ -96,14 +115,14 @@ class RecognitionModel extends Notifier<String?> {
     ref.invalidate(settingsProvider(id));
   });
   Future<void> start(Score score, List<int> pages, {bool resume = false}) =>
-      _guard(() async {
+      _guard('start', () async {
         final paths = await ref.read(enginePathsProvider.future);
         final options = await queue.store.options(score.id);
         await queue.run(score, pages, options, paths, resume: resume);
       });
   Future<void> accept(String id, int page, String batch) =>
-      _guard(() => queue.store.accept(id, page, batch));
-  Future<void> cancel() => _guard(queue.cancel);
+      _guard('accept', () => queue.store.accept(id, page, batch));
+  Future<void> cancel() => _guard('cancel', queue.cancel);
 }
 
 List<int> parsePageRange(String text, int count) {
@@ -118,7 +137,7 @@ List<int> parsePageRange(String text, int count) {
         first < 1 ||
         last > count ||
         first > last) {
-      throw const FormatException('请输入有效页码，例如 1,3-5');
+      throw FormatException(t.recognition.invalidPageRange);
     }
     for (int i = first; i <= last; i++) {
       pages.add(i);

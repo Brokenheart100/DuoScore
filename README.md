@@ -4,9 +4,11 @@ Windows 版五线谱 PDF 阅读器。支持本机 Audiveris 后台识别、三�
 
 ## Windows x64 完整包
 
-[下载本机生成的 DuoScore 0.8.1 完整包](artifacts/portable/DuoScore-0.8.1-Windows-x64-Portable.zip) · [启动与换机说明](docs/portable.md)
+[下载本机生成的 DuoScore 0.8.2 完整包](artifacts/portable/DuoScore-0.8.2-Windows-x64-Portable.zip) · [启动与换机说明](docs/portable.md)
 
 完整解压，双击 `duoscore.exe`，打开 PDF 后直接点击“识别乐谱”。Audiveris、JDK、Python、PyMuPDF、fontTools 和 VC++ 运行库已随包提供。无需配置 PATH 或引擎设置。工作区仍保存在当前 Windows 用户目录。
+
+0.8.2 增加[行中换谱号和多声部纵排](docs/verification/clef-columns.md)。旧工程需要对相关页面重新识别才能补充新的谱号与起音证据。已有人工编辑时，先核对合并预览。
 
 [P8 验收结果](docs/verification/P8.md) · [独立验收包说明](docs/verification/P8-field.md) · [旧版外置引擎配置](docs/offline.md)。验收工具与完整包分别构建。ZIP 和本地测试数据不纳入 Git，克隆后按下方步骤生成。
 
@@ -84,6 +86,22 @@ flutter run -d windows
 - 异常退出后，在“最近打开”中继续本机版本。若打开的工程和本机未归档版本冲突，选择“另开工程副本”可保留两份。其他程序改过磁盘文件时请另存。
 - 按 Ctrl+E 导出。先检查逐页提示，选择“返回处理”或“按当前内容继续”。预览支持翻页和缩放，确认后另选 PDF 文件名。导出遵循谱表和声部筛选，保留未识别页，忽略调试框、选框和高亮。导出不会将工程标记为已归档。
 - 完整包直接使用内置 Python 导出。使用 Segoe UI、Georgia 或 Consolas 字形时，Windows 需提供对应字体。外置引擎版请按离线配置说明准备 PyMuPDF 和 fontTools。工程读写本身无需 Python。
+
+## 外观与语言
+
+- 首页右上角的滑杆图标或阅读器顶栏的同图标打开“外观与语言”。阅读器窗口较窄时会隐藏设置与日志图标，回首页仍可打开。
+- 主题可选“跟随系统”“浅色”“深色”；语言可选“简体中文”“English”。更改立即生效并保存在本机，下次启动自动恢复。默认主题跟随 Windows，默认语言为简体中文。
+- 原谱页面始终为白纸，标注颜色、符头框和画布上的坐标标记不随主题翻转；工具栏、面板、对话框和空白背景随主题变化。日志查看器保持深色控制台风格。
+- 部分底层错误信息、领域枚举名称、识别引擎诊断和运行日志正文仍为中文；英文界面可完整浏览主要流程与操作，详见 [ADR-0004](docs/decisions/0004-theme-and-i18n.md) 与[验收记录](docs/verification/appearance-i18n.md)。
+
+## 运行日志
+
+应用使用 Talker 记录启动、打开、识别、保存、导出、渲染和未捕获错误。日志只写本机，不记录原谱内容或工程数据，也不会随 `.duoscore` 工程导出。
+
+- 应用内查看：首页右上角“运行日志”，或阅读器顶栏的日志图标（窗口较窄时回首页打开）。打开后可搜索、按类别筛选、复制或分享本次运行的日志（保留最近 2000 条）。
+- 日志文件：默认位于 `%APPDATA%\com.duoscore\duoscore\logs\duoscore.log`；设置过 `DUOSCORE_DATA_DIR` 时位于该目录下的 `logs`。每行一条 JSON，按 2 MiB 轮转并保留 `duoscore.log.1`–`duoscore.log.4`，重启后追加，便于排查上一次启动的问题。
+- 排障示例：在 PowerShell 执行 `Get-Content "$env:APPDATA\com.duoscore\duoscore\logs\duoscore.log" -Tail 20`。每条记录包含 `event`、`level`、`session`、`message`；识别任务用 `job` 关联各页，打开/保存/导出用 `op` 关联起止事件，错误附带 `error`、`error_type`、`stack` 和耗时字段。
+- 应用内列表只显示本次运行的内存历史；跨启动记录和完整 JSONL 请直接读取日志文件。日志格式、事件清单和写入失败边界见[技术架构](docs/architecture.md#logging)和 [ADR-0003](docs/decisions/0003-talker-logging.md)。
 
 ## 验收
 

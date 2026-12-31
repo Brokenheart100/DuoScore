@@ -1,0 +1,10 @@
+{
+  "heroTitle": "打开一份乐谱",
+  "heroBody": "支持 PDF、.duoscore 工程和 .bak 备份。修改自动保存到本机。",
+  "importing": "正在导入…",
+  "openAction": "打开 PDF 或工程",
+  "recentTitle": "最近打开",
+  "recentError": "无法读取本机工作区，请检查数据库版本和权限。",
+  "recentEmpty": "暂无最近打开的乐谱",
+  "localCopy": "本机副本  ·  $id"
+}

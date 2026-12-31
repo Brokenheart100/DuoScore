@@ -5,10 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../i18n/translations.g.dart';
 import '../ui/features/editor/reader_model.dart';
 import '../ui/features/editor/reader.dart';
 import '../ui/features/library.dart';
 import '../ui/style.dart';
+import 'app_settings.dart';
 import 'providers.dart';
 
 class DuoScore extends ConsumerStatefulWidget {
@@ -21,33 +23,64 @@ class DuoScore extends ConsumerStatefulWidget {
 
 class _DuoScoreState extends ConsumerState<DuoScore> {
   final navigator = GlobalKey<NavigatorState>();
-  Future<void> open(String path) => ref
+  Future<void> open(String path, {String entry = 'picker'}) => ref
       .read(readerProvider.notifier)
       .open(
         path,
-        choose: (local, revision) => showDialog<bool>(
-          context: navigator.currentState!.overlay!.context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('发现未归档的本机修改'),
-            content: Text(
-              '${local.name} 的本机修订为 ${local.revision}，工程文件为修订 $revision。另开副本会保留这两个版本。',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('取消'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('另开工程副本'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('继续本机版本'),
-              ),
-            ],
-          ),
-        ),
+        entry: entry,
+        choose: (local, revision) async {
+          final log = ref.read(logProvider);
+          final keepLocal = await showDialog<bool>(
+            context: navigator.currentState!.overlay!.context,
+            builder: (ctx) {
+              final t = ctx.t;
+              return AlertDialog(
+                title: Text(t.app.unarchivedTitle),
+                content: Text(
+                  t.app.unarchivedBody(
+                    name: local.name,
+                    localRevision: local.revision,
+                    archiveRevision: revision,
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(t.common.cancel),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: Text(t.app.openCopy),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: Text(t.app.keepLocal),
+                  ),
+                ],
+              );
+            },
+          );
+          log.info(
+            'library.open_conflict',
+            switch (keepLocal) {
+              null => '已取消打开存在本机修改的工程',
+              true => '选择继续本机版本',
+              false => '选择另开工程副本',
+            },
+            data: {
+              'workspace': local.workspaceId,
+              'name': local.name,
+              'local_revision': local.revision,
+              'archive_revision': revision,
+              'decision': switch (keepLocal) {
+                null => 'cancel',
+                true => 'keep_local',
+                false => 'open_copy',
+              },
+            },
+          );
+          return keepLocal;
+        },
       );
   late final AppLifecycleListener lifecycle;
   @override
@@ -61,7 +94,7 @@ class _DuoScoreState extends ConsumerState<DuoScore> {
     );
     if (widget.initialPath case final path?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) open(path);
+        if (mounted) open(path, entry: 'cli');
       });
     }
   }
@@ -74,119 +107,126 @@ class _DuoScoreState extends ConsumerState<DuoScore> {
 
   Future<void> pick() async {
     if (ref.read(readerProvider).busy) return;
+    final log = ref.read(logProvider);
+    String? path;
     try {
-      final path = await ref.read(pickerProvider)();
-      if (path != null && mounted) {
-        await open(path);
+      path = await ref.read(pickerProvider)();
+    } catch (e, st) {
+      log.error(
+        'app.file_picker_failed',
+        '无法打开文件选择器',
+        error: e,
+        stackTrace: st,
+      );
+      if (mounted) {
+        ref.read(readerProvider.notifier).report(t.app.pickerFailed);
       }
-    } catch (_) {
-      if (mounted) ref.read(readerProvider.notifier).report('无法打开文件选择器。');
+      return;
     }
+    if (path != null && mounted) await open(path);
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(readerProvider);
-    final vm = ref.read(readerProvider.notifier);
-    final score = state.score;
-    return MaterialApp(
-      navigatorKey: navigator,
-      title: 'DuoScore',
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('zh', 'CN'),
-      supportedLocales: const [Locale('zh', 'CN')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: teal,
-          primary: teal,
-          surface: Colors.white,
-        ),
-        scaffoldBackgroundColor: paper,
-        fontFamily: 'Microsoft YaHei UI',
-        dividerColor: line,
-        tooltipTheme: const TooltipThemeData(
-          waitDuration: Duration(milliseconds: 450),
-        ),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-            minimumSize: const Size(0, 42),
-          ),
-        ),
-      ),
-      home: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyO, control: true): pick,
-        },
-        child: Focus(
-          autofocus: true,
-          child: Scaffold(
-            body: Stack(
-              children: [
-                Positioned.fill(
-                  child: score == null
-                      ? LibraryScreen(onOpen: pick)
-                      : Reader(
-                          key: ValueKey(score.id),
-                          score: score,
-                          onOpen: pick,
-                          onHome: vm.home,
-                        ),
-                ),
-                if (state.busy)
-                  const Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: LinearProgressIndicator(minHeight: 3),
-                  ),
-                if (state.error case final message?)
-                  Positioned(
-                    top: 12,
-                    left: 12,
-                    right: 12,
-                    child: Center(
-                      child: Material(
-                        color: const Color(0xff9c3727),
-                        borderRadius: BorderRadius.circular(8),
-                        elevation: 4,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const SizedBox(width: 16),
-                            const Icon(
-                              Icons.warning_amber_rounded,
-                              color: Colors.white,
-                              size: 20,
+    return TranslationProvider(
+      child: Builder(
+        builder: (context) {
+          final state = ref.watch(readerProvider);
+          final vm = ref.read(readerProvider.notifier);
+          final score = state.score;
+          final settings = ref.watch(appSettingsProvider);
+          return MaterialApp(
+            navigatorKey: navigator,
+            title: 'DuoScore',
+            debugShowCheckedModeBanner: false,
+            locale: settings.locale.flutterLocale,
+            supportedLocales: AppLocaleUtils.supportedLocales,
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            theme: buildAppTheme(Brightness.light),
+            darkTheme: buildAppTheme(Brightness.dark),
+            themeMode: settings.themeMode,
+            home: Builder(
+              builder: (context) {
+                final c = context.colors;
+                final t = context.t;
+                return CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(
+                      LogicalKeyboardKey.keyO,
+                      control: true,
+                    ): pick,
+                  },
+                  child: Focus(
+                    autofocus: true,
+                    child: Scaffold(
+                      body: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: score == null
+                                ? LibraryScreen(onOpen: pick)
+                                : Reader(
+                                    key: ValueKey(score.id),
+                                    score: score,
+                                    onOpen: pick,
+                                    onHome: vm.home,
+                                  ),
+                          ),
+                          if (state.busy)
+                            const Positioned(
+                              top: 0,
+                              left: 0,
+                              right: 0,
+                              child: LinearProgressIndicator(minHeight: 3),
                             ),
-                            const SizedBox(width: 10),
-                            Flexible(
-                              child: Text(
-                                message,
-                                style: const TextStyle(color: Colors.white),
+                          if (state.error case final message?)
+                            Positioned(
+                              top: 12,
+                              left: 12,
+                              right: 12,
+                              child: Center(
+                                child: Material(
+                                  color: c.danger,
+                                  borderRadius: BorderRadius.circular(8),
+                                  elevation: 4,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const SizedBox(width: 16),
+                                      Icon(
+                                        Icons.warning_amber_rounded,
+                                        color: c.onDanger,
+                                        size: 20,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Flexible(
+                                        child: Text(
+                                          message,
+                                          style: TextStyle(color: c.onDanger),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        onPressed: vm.clearError,
+                                        tooltip: t.app.closeErrorTip,
+                                        icon: Icon(
+                                          Icons.close,
+                                          color: c.onDanger,
+                                          size: 18,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
-                            IconButton(
-                              onPressed: vm.clearError,
-                              tooltip: '关闭提示',
-                              icon: const Icon(
-                                Icons.close,
-                                color: Colors.white,
-                                size: 18,
-                              ),
-                            ),
-                          ],
-                        ),
+                        ],
                       ),
                     ),
                   ),
-              ],
+                );
+              },
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

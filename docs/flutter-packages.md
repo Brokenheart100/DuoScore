@@ -16,6 +16,10 @@ P7 使用 [Drift v7](../drift_schemas/schema_v7.json)，新增 archive 4.8.3 直
 
 P6 继续使用 Riverpod、[Drift v6](../drift_schemas/schema_v6.json)、Flutter 手势和键盘事件、CustomPainter 和 TextPainter，无新增运行依赖。内置 DuoScore 矢量数字，另提供 Windows 的 Segoe UI、Georgia、Consolas。系统字体依赖本机可用字形。参见 [P6 实测](verification/P6.md)。
 
+运行诊断使用 [Talker](https://pub.dev/packages/talker) 5.4.4 与 [talker_flutter](https://pub.dev/packages/talker_flutter) 5.4.4，由 `AppLog` 门面写结构化 JSONL，并只记录 Riverpod provider 失败。应用内查看器通过 [material_ui](https://pub.dev/packages/material_ui) 1.14.0 承载 `TalkerScreen`。日志只写本机应用支持目录的 `logs/`，不进入工程包；事件与写入边界见[架构第 7 节](architecture.md#logging)和 [ADR-0003](decisions/0003-talker-logging.md)。
+
+界面主题与语言：浅色/深色/跟随系统由 `AppPalette extends ThemeExtension` 与 `ColorScheme` 实现，主题选择与语言选择用 `SharedPreferencesAsync` 保存，无新增第三方依赖。国际化使用 [slang](https://pub.dev/packages/slang) 4.19.4 与 [slang_flutter](https://pub.dev/packages/slang_flutter) 4.19.0，采用命名空间翻译目录，通过 `dart run slang` 生成类型安全代码；未引入 `slang_build_runner`。默认中文、英文完整翻译，领域/数据层错误与日志正文暂保持中文诊断，详见 [ADR-0004](decisions/0004-theme-and-i18n.md) 与[架构第 8 节](architecture.md#theming)。
+
 ## 1. 建项时先用哪些库
 
 下表的版本是本机 Flutter 3.47.5、Dart 3.13.4、Windows x64 的依赖解析结果。它们能在同一组约束下解析，实际 Windows 编译、原生插件加载和性能仍需阶段验收。链接指向各包的维护者文档。
@@ -95,7 +99,9 @@ P1 使用手写 Riverpod Provider，Drift 从 P1 起使用代码生成。首次�
 | --- | --- | --- |
 | P0、P2 | [archive](https://pub.dev/packages/archive) 4.8.3、[xml](https://pub.dev/packages/xml) 7.1.0 | 在 Dart 端解析 OMR 或压缩 MusicXML 时读取 ZIP、解析 XML。若 Java 扩展输出统一 JSON，主路径可先用 `dart:convert`。P7 用 archive 封装工程 |
 | P1 可选 | [desktop_drop](https://pub.dev/packages/desktop_drop) 0.8.4、[window_manager](https://pub.dev/packages/window_manager) 0.6.0 | 需要拖入 PDF、记忆窗口位置或拦截窗口关闭时分别选用。关闭前验证未保存提示和任务回收 |
-| P2 | [logging](https://pub.dev/packages/logging) 1.3.0、[uuid](https://pub.dev/packages/uuid) 4.7.0 | 记录任务、页号、耗时和错误。生成工程及对象内部 ID，重识别后的对应关系仍由匹配算法维护 |
+| P2 | [logging](https://pub.dev/packages/logging) 1.3.0、[uuid](https://pub.dev/packages/uuid) 4.7.0 | 原计划用于记录任务、页号、耗时和错误及生成内部 ID；两项均未实际引入。运行日志现由 Talker 承担，内部 ID 使用 `Random.secure()` 生成，对应关系仍由匹配算法维护 |
+| 运行诊断 | [talker](https://pub.dev/packages/talker) 5.4.4、[talker_flutter](https://pub.dev/packages/talker_flutter) 5.4.4、[material_ui](https://pub.dev/packages/material_ui) 1.14.0 | 结构化运行日志、JSONL 落盘与应用内 `TalkerScreen`。传递引入 [share_plus](https://pub.dev/packages/share_plus) 13.3.1、[cupertino_ui](https://pub.dev/packages/cupertino_ui) 1.1.8 和 `win32` 6.4.0。见 [ADR-0003](decisions/0003-talker-logging.md) |
+| 主题与国际化 | [slang](https://pub.dev/packages/slang) 4.19.4、[slang_flutter](https://pub.dev/packages/slang_flutter) 4.19.0；主题无新增依赖 | 简体中文/English 命名空间翻译、类型安全生成与运行时切换；浅色/深色/跟随系统主题使用 `ThemeExtension`。传递引入 `intl`、`yaml`、`watcher`、`serial_csv` 等，生成代码位于 `lib/i18n/translations*.g.dart`。见 [ADR-0004](decisions/0004-theme-and-i18n.md) |
 | P2–P3 | [freezed_annotation](https://pub.dev/packages/freezed_annotation) 3.1.0、[json_annotation](https://pub.dev/packages/json_annotation) 4.12.0 | 不可变状态、复制和相等性、数据传输对象。工程序列化格式与领域对象分离，便于迁移 |
 | P3–P5 按需 | [collection](https://pub.dev/packages/collection) 1.19.1、[vector_math](https://pub.dev/packages/vector_math) 2.4.4 | 分组、比较、矩阵及坐标逆变换。几何算法使用同一套页面坐标约定 |
 | 可选，P5 未引入 | [image](https://pub.dev/packages/image) 4.15.1 | 识别图像副本的灰度化、裁剪与像素分析。占用图、积分图和排版约束由领域算法实现，大图处理转移至 Isolate |
@@ -123,6 +129,8 @@ P1 使用手写 Riverpod Provider，Drift 从 P1 起使用代码生成。首次�
 最初试算记录如下。实际 P1 锁定 sqlite3 3.5.2，已在 Windows 验证原生加载。shared_preferences 保留给后续偏好设置。
 
 在项目外的临时目录执行 `dart pub get --dry-run`，使用本机 Flutter SDK。P1 片段和含全部可选生成器的扩展组合均解析成功。两组均选出 drift 与 drift_dev 2.36.0、drift_flutter 0.3.1、flutter_riverpod 3.5.0 和传递依赖 sqlite3 3.9.4。解析不包含生成器执行、原生构建或迁移验证。当前 SDK 选出 `pdfrx 3.0.0`，而 [pdfrx 3.9.1](https://pub.dev/packages/pdfrx/versions/3.9.1) 要求 Flutter 3.50 和 Dart 3.14 起。版本表是试算快照，插入符范围允许后续兼容更新。
+
+运行日志依赖经 `flutter pub get` 解析为 `talker` 5.4.4、`talker_flutter` 5.4.4、`talker_logger` 5.4.4、`material_ui` 1.14.0、`share_plus` 13.3.1，并更新 Windows 插件注册；`talker_riverpod_logger` 评估后未保留。主题与国际化新增 `slang` 4.19.4、`slang_flutter` 4.19.0，未引入 `slang_build_runner`；翻译目录在 `lib/i18n/`，修改后运行 `dart run slang` 重新生成并随仓库提交。验证记录见最终交付说明。
 
 - [ ] **P0**　验证 PDF 读取和追加测试标记。预览成功不能代替矢量写入测试。 验证读取每页实际使用字体的能力。读取失败、只得到文档级字体清单或输入已转为轮廓时，走[三模板试识别](architecture.md#font-selection)。不要求 Windows 安装三套字体来绘制简谱。
 - [ ] **P1**　建项后执行 `flutter pub get`，保存应用的 `pubspec.lock`。先执行 `dart run build_runner build`，再运行 `flutter analyze`、`flutter test`、`flutter build windows --release`。检查 SQLite 建库、schema 快照、PDFium 加载、中文路径、原生文件对话框、DPI 缩放和仓库替换测试。 见 [P1 报告](verification/P1.md)，尚待两档 Windows 系统缩放实测。

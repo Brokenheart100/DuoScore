@@ -8,14 +8,16 @@ import '../../domain/library_repository.dart';
 import '../../domain/recognition.dart';
 import '../../domain/recognition_status.dart';
 import '../database/recognition_store.dart';
+import '../services/app_log.dart';
 import '../services/audiveris.dart';
 
 /// Owned by the app. Widgets can subscribe and leave without owning the job.
 class RecognitionQueue {
-  RecognitionQueue(this.store, this.root, this.createEngine);
+  RecognitionQueue(this.store, this.root, this.createEngine, {this.log});
   final RecognitionStore store;
   final Directory root;
   final PageEngine Function(EnginePaths, Directory) createEngine;
+  final AppLog? log;
   final _changes = StreamController<JobProgress?>.broadcast();
   JobProgress? current;
   StopToken? _token;
@@ -39,10 +41,29 @@ class RecognitionQueue {
     bool resume = false,
   }) {
     if (_closing || _token != null) {
+      log?.warning(
+        'recognition.rejected',
+        '无法启动识别任务',
+        data: {
+          'workspace': score.id,
+          'reason': _closing ? 'closing' : 'busy',
+          'pages': numbers,
+        },
+      );
       throw const RecognitionFailure('busy', '另一个任务正在运行');
     }
     if (numbers.isEmpty ||
         numbers.any((n) => n < 1 || n > score.pages.length)) {
+      log?.warning(
+        'recognition.rejected',
+        '识别页码无效',
+        data: {
+          'workspace': score.id,
+          'reason': 'invalid_pages',
+          'pages': numbers,
+          'page_count': score.pages.length,
+        },
+      );
       throw ArgumentError('页码超出范围');
     }
     final stop = StopToken();
@@ -98,10 +119,27 @@ class RecognitionQueue {
         '${DateTime.now().microsecondsSinceEpoch}-${Random.secure().nextInt(1 << 31)}';
     final work = Directory(p.join(root.path, 'recognition', id));
     final engine = createEngine(paths, Directory(p.join(work.path, 'runtime')));
+    final requestedPages = List<int>.of(pages);
+    final watch = Stopwatch()..start();
     int completed = 0;
     void report(int number, String step) =>
         _publish(JobProgress(id, number, completed, pages.length, step));
     report(0, '检查引擎');
+    log?.info(
+      'recognition.started',
+      '开始识别任务',
+      data: {
+        'job': job,
+        'workspace': id,
+        'pages': requestedPages,
+        'resume': resume,
+        'mode': options.mode,
+        'dpi': options.dpi,
+        'early': options.early,
+        'timeout': options.timeout,
+        'overrides': options.overrides.length,
+      },
+    );
     String identity = 'unavailable';
     String? startupError;
     try {
@@ -119,30 +157,141 @@ class RecognitionQueue {
             missing.add(n);
           }
         }
+        log?.info(
+          'recognition.resume_checked',
+          '已检查可恢复页面',
+          data: {
+            'job': job,
+            'workspace': id,
+            'requested': requestedPages.length,
+            'reused': requestedPages.length - missing.length,
+            'pending': missing,
+          },
+        );
         pages = missing;
-        if (pages.isEmpty) return;
+        if (pages.isEmpty) {
+          log?.info(
+            'recognition.finished',
+            '识别任务已完成，没有待处理页面',
+            data: {
+              'job': job,
+              'workspace': id,
+              'state': 'up_to_date',
+              'completed': 0,
+              'failed': 0,
+              'pages': 0,
+              'duration_ms': watch.elapsedMilliseconds,
+            },
+          );
+          return;
+        }
       }
-    } catch (e) {
-      if (token.cancelled) return;
+    } catch (e, st) {
+      if (token.cancelled) {
+        log?.info(
+          'recognition.cancelled',
+          _closing ? '识别任务因关闭而中断' : '识别任务已取消',
+          data: {
+            'job': job,
+            'workspace': id,
+            'phase': 'initialize',
+            'duration_ms': watch.elapsedMilliseconds,
+          },
+        );
+        return;
+      }
       startupError = describe(e);
+      final code = e is RecognitionFailure ? e.code : 'internal';
+      log?.warning(
+        'recognition.init_failed',
+        '识别初始化失败',
+        data: {
+          'job': job,
+          'workspace': id,
+          'reason': startupError,
+          'error_code': code,
+          'resume': resume,
+        },
+        error: e,
+        stackTrace: st,
+      );
       if (resume) {
         final retryable = (await store.statuses(id).first)
             .where((r) => r.retryable)
             .map((r) => r.number)
             .toSet();
         pages = pages.where(retryable.contains).toList();
-        if (pages.isEmpty) rethrow;
+        if (pages.isEmpty) {
+          log?.error(
+            'recognition.failed',
+            '识别任务失败',
+            data: {
+              'job': job,
+              'workspace': id,
+              'phase': 'initialize',
+              'reason': startupError,
+              'error_code': code,
+              'duration_ms': watch.elapsedMilliseconds,
+            },
+            error: e,
+            stackTrace: st,
+          );
+          rethrow;
+        }
       }
     }
-    if (token.cancelled) return;
-    await store.begin(score, job, pages, options, identity);
+    if (token.cancelled) {
+      log?.info(
+        'recognition.cancelled',
+        _closing ? '识别任务因关闭而中断' : '识别任务已取消',
+        data: {
+          'job': job,
+          'workspace': id,
+          'phase': 'initialize',
+          'duration_ms': watch.elapsedMilliseconds,
+        },
+      );
+      return;
+    }
+    try {
+      await store.begin(score, job, pages, options, identity);
+    } catch (e, st) {
+      log?.error(
+        'recognition.failed',
+        '识别任务失败',
+        data: {
+          'job': job,
+          'workspace': id,
+          'phase': 'begin',
+          'reason': describe(e),
+          'duration_ms': watch.elapsedMilliseconds,
+        },
+        error: e,
+        stackTrace: st,
+      );
+      rethrow;
+    }
     var state = 'interrupted';
     int failed = 0;
+    var fatal = false;
     try {
       for (final n in pages) {
         token.check();
-        if (!await store.claim(id, job, n)) continue;
+        if (!await store.claim(id, job, n)) {
+          log?.debug(
+            'recognition.page_skipped',
+            '第 $n 页已在其他任务中处理',
+            data: {'job': job, 'workspace': id, 'page': n},
+          );
+          continue;
+        }
         report(n, '准备页面');
+        final pageWatch = Stopwatch()..start();
+        log?.debug(
+          'recognition.page_started',
+          '开始识别第 $n 页',
+          data: {'job': job, 'workspace': id, 'page': n},
+        );
         try {
           if (startupError != null) {
             throw RecognitionFailure('setup', startupError);
@@ -169,20 +318,125 @@ class RecognitionQueue {
           if (!await store.commit(score, job, n, result, token)) {
             throw const RecognitionFailure('stale', '任务已失效');
           }
-          if (result['status'] == 'failed') failed++;
-        } catch (e) {
+          final trials = result['trials'] as List?;
+          final trialErrors = <Map<String, Object?>>[
+            for (final trial in trials ?? const [])
+              if (trial is Map && trial['error'] != null)
+                {'template': trial['request'], 'error': trial['error']},
+          ];
+          final data = <String, Object?>{
+            'job': job,
+            'workspace': id,
+            'page': n,
+            'status': result['status'],
+            'template': result['selected'] ?? result['mode'],
+            'reason': result['reason'],
+            if (trials != null) 'trials': trials.length,
+            if (trials != null)
+              'cache_hits': trials.where((t) => t['hit'] == true).length,
+            'duration_ms': pageWatch.elapsedMilliseconds,
+          };
+          if (result['status'] == 'failed') {
+            failed++;
+            log?.warning(
+              'recognition.page_failed',
+              '第 $n 页识别失败',
+              data: {
+                ...data,
+                'error_code': 'no_valid_template',
+                'reason': result['reason'] ?? 'failed',
+                if (trialErrors.isNotEmpty) 'trial_errors': trialErrors,
+              },
+            );
+          } else {
+            log?.info('recognition.page_completed', '第 $n 页识别完成', data: data);
+          }
+        } catch (e, st) {
           token.check();
           failed++;
-          await store.fail(id, job, n, describe(e));
+          final reason = describe(e);
+          final code = e is RecognitionFailure ? e.code : 'internal';
+          log?.warning(
+            'recognition.page_failed',
+            '第 $n 页识别失败',
+            data: {
+              'job': job,
+              'workspace': id,
+              'page': n,
+              'reason': reason,
+              'error_code': code,
+              'duration_ms': pageWatch.elapsedMilliseconds,
+            },
+            error: e,
+            stackTrace: st,
+          );
+          await store.fail(id, job, n, reason);
         }
         completed++;
       }
       state = failed > 0 ? 'partial' : 'done';
-    } on RecognitionFailure {
-      if (!token.cancelled) rethrow;
+    } on RecognitionFailure catch (e, st) {
+      if (!token.cancelled) {
+        fatal = true;
+        log?.error(
+          'recognition.failed',
+          '识别任务失败',
+          data: {
+            'job': job,
+            'workspace': id,
+            'phase': 'execute',
+            'reason': describe(e),
+            'error_code': e.code,
+            'completed': completed,
+            'failed': failed,
+            'duration_ms': watch.elapsedMilliseconds,
+          },
+          error: e,
+          stackTrace: st,
+        );
+        rethrow;
+      }
       state = _closing ? 'interrupted' : 'cancelled';
+    } catch (e, st) {
+      fatal = true;
+      log?.error(
+        'recognition.failed',
+        '识别任务失败',
+        data: {
+          'job': job,
+          'workspace': id,
+          'phase': 'execute',
+          'reason': describe(e),
+          'completed': completed,
+          'failed': failed,
+          'duration_ms': watch.elapsedMilliseconds,
+        },
+        error: e,
+        stackTrace: st,
+      );
+      rethrow;
     } finally {
       await store.finish(id, job, state);
+      if (!fatal) {
+        log?.info(
+          'recognition.finished',
+          switch (state) {
+            'done' => '识别任务完成',
+            'partial' => '识别任务部分完成',
+            'cancelled' => '识别任务已取消',
+            _ => '识别任务已中断',
+          },
+          data: {
+            'job': job,
+            'workspace': id,
+            'state': state,
+            'completed': completed,
+            'failed': failed,
+            'pages': pages.length,
+            'duration_ms': watch.elapsedMilliseconds,
+          },
+        );
+      }
     }
   }
 

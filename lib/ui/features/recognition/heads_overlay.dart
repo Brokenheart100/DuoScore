@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/page_geometry.dart';
 import '../../../domain/recognition.dart';
-import '../../style.dart';
+import '../../../i18n/translations.g.dart';
 import '../music/music_review.dart';
 import 'recognition_model.dart';
 
@@ -23,6 +23,7 @@ class HeadsOverlay extends ConsumerWidget {
   final Widget Function(ValueChanged<Offset> inspect) child;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
     final active = !enabled
         ? null
         : ref
@@ -45,7 +46,7 @@ class HeadsOverlay extends ConsumerWidget {
       showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text('第 $page 页  ·  符头详情'),
+          title: Text(t.recognition.headDetailsTitle(page: page)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -53,7 +54,7 @@ class HeadsOverlay extends ConsumerWidget {
               children: [
                 for (final n in targets)
                   SelectableText(
-                    _description(n),
+                    _description(n, t),
                     style: const TextStyle(height: 1.7),
                   ),
               ],
@@ -70,11 +71,11 @@ class HeadsOverlay extends ConsumerWidget {
                     job: active,
                   ), focus: targets.first['uid']);
                 },
-                child: const Text('音高校对'),
+                child: Text(t.music.reviewAction),
               ),
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('关闭'),
+              child: Text(t.common.close),
             ),
           ],
         ),
@@ -91,18 +92,35 @@ class HeadsOverlay extends ConsumerWidget {
   }
 }
 
-String _description(Json n) {
+String _description(Json n, Translations t) {
   String value(String key) =>
-      n[key] == null || n[key] == '' ? '未知' : n[key].toString();
+      n[key] == null || n[key] == '' ? t.common.unknown : n[key].toString();
+  final box = (n["box"] as List).map((e) => e.toStringAsFixed(2)).join(", ");
   return [
-    '${value("pitch")}   ·   ${value("template")}   ·   可信度 ${value("grade")}',
-    '系统 ${value("system")}   谱表 ${value("staff")}   小节 ${value("measure")}',
-    '和弦 ${value("chord")}   声部 ${value("voice")}',
-    '谱号 ${value("clef")}   调号升降数 ${value("fifths")}',
-    '临时记号 ${value("accidental")}   八度线索 ${value("octaveShift")}',
-    '符头框 ${(n["box"] as List).map((e) => e.toStringAsFixed(2)).join(", ")} pt',
+    t.recognition.descLine1(
+      pitch: value("pitch"),
+      template: value("template"),
+      grade: value("grade"),
+    ),
+    t.recognition.descSystem(
+      system: value("system"),
+      staff: value("staff"),
+      measure: value("measure"),
+    ),
+    t.recognition.descVoicing(chord: value("chord"), voice: value("voice")),
+    if (n['visualX'] != null || n['pdfClefX'] != null)
+      t.recognition.descClefs(
+        visualClef: value("visualClef"),
+        pdfClef: value("pdfClef"),
+      ),
+    t.recognition.descEngineClef(clef: value("clef"), fifths: value("fifths")),
+    t.recognition.descAccidental(
+      accidental: value("accidental"),
+      octaveShift: value("octaveShift"),
+    ),
+    t.recognition.descBox(box: box),
     'ID  ${n["uid"]}',
-    'Audiveris #${n["id"]}   批次 ${n["batch"]}\n',
+    '${t.recognition.descBatch(id: n["id"], batch: n["batch"])}\n',
   ].join('\n');
 }
 
@@ -110,6 +128,10 @@ Rect _rect(Json n) {
   final b = n['box'];
   return Rect.fromLTWH(b[0], b[1], b[2], b[3]);
 }
+
+/// Drawn on top of the white PDF page, so it keeps the same color in both
+/// app themes instead of following [AppPalette].
+const _onPageTeal = Color(0xff116b60);
 
 class _Boxes extends CustomPainter {
   _Boxes(this.view, this.heads);
@@ -126,7 +148,7 @@ class _Boxes extends CustomPainter {
     for (final n in heads) {
       canvas.drawRect(
         _rect(n),
-        pen..color = n['pitch'] == null ? Colors.deepOrange : teal,
+        pen..color = n['pitch'] == null ? Colors.deepOrange : _onPageTeal,
       );
     }
   }

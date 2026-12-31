@@ -1,0 +1,151 @@
+{
+  "merge": {
+    "title": "合并预览 · 第 $page 页",
+    "summary": "自动迁移 $bound 项　待确认 $pending 项",
+    "notice": "确认后切换识别批次。待确认项可在编辑面板找回或改绑。",
+    "row": "谱表 $staff · 小节 $measure · $pitch",
+    "pendingPitch": "待校对",
+    "confirm": "确认合并",
+    "failed": "未合并 · $error"
+  },
+  "pending": {
+    "section": "待确认修改 · $count",
+    "item": "第 $page 页 · $pitch · $reason",
+    "defaultReason": "待核对",
+    "original": "原位置 ($x, $y)",
+    "goToPage": "前往原页",
+    "recover": "独立找回",
+    "rebind": "改绑所选",
+    "discard": "放弃",
+    "discardTitle": "放弃这项修改？",
+    "confirmDiscard": "确认放弃"
+  },
+  "reason": {
+    "noteGone": "符头消失或谱表、小节已变",
+    "neighbor": "近邻歧义",
+    "musicChanged": "音高或声部改变",
+    "chordChanged": "和弦拆分或合并"
+  },
+  "panel": {
+    "title": "编辑 · 已选 $count",
+    "undo": "撤销",
+    "redo": "重做",
+    "finish": "结束编辑",
+    "checkFailed": "冲突检查未完成，请重新打开编辑器",
+    "warnings": "$count 处可能重叠或越界，已保留位置",
+    "addMissing": "补漏",
+    "cancelAdd": "取消补漏",
+    "snap": "吸附",
+    "addHint": "点击遗漏的符头并输入实际音高。",
+    "selectHint": "拖动空白处框选，Ctrl 加选。按住空格拖动平移。",
+    "outOfRange": "数值超出可用范围",
+    "state": {
+      "locked": "已锁定",
+      "manual": "人工定位",
+      "overridden": "人工覆盖",
+      "auto": "自动标注"
+    },
+    "status": "第 $page 页 · $state",
+    "selection": "$pitch  →  $digit   ·   谱表 $staff / 小节 $bar",
+    "digit": {
+      "up": "$symbol · 上$count点",
+      "down": "$symbol · 下$count点"
+    },
+    "mismatch": "锁定内容与当前音乐结果不同",
+    "unlock": "解锁",
+    "lock": "锁定",
+    "autoPosition": "自动位置",
+    "selectGroup": "选择整组",
+    "number": "数字",
+    "dots": "八度点",
+    "dotNone": "无点",
+    "dotUp": "上 $count 点",
+    "dotDown": "下 $count 点",
+    "hand": "演奏手",
+    "handLeft": "左手",
+    "handRight": "右手",
+    "restoreDigit": "恢复唱名",
+    "octaveUp": "升八度",
+    "octaveDown": "降八度",
+    "positionGroup": "位置与分组",
+    "alignY": "水平对齐",
+    "alignX": "垂直对齐",
+    "spaceX": "横向等距",
+    "spaceY": "纵向等距",
+    "merge": "合并组",
+    "split": "拆分组"
+  },
+  "style": {
+    "scope": "样式范围",
+    "scopeName": {
+      "defaults": "默认",
+      "project": "工程",
+      "page": "页面",
+      "staff": "谱表",
+      "measure": "小节",
+      "group": "标注组",
+      "note": "单个标注"
+    },
+    "regular": "常规",
+    "bold": "加粗",
+    "opacity": "透明度",
+    "opacityTitle": "不透明度",
+    "gap": "组内间距",
+    "fontSize": "字号",
+    "inherit": "恢复继承",
+    "field": {
+      "color": "颜色",
+      "size": "字号",
+      "font": "字体",
+      "bold": "粗细",
+      "opacity": "透明度",
+      "gap": "组内间距",
+      "all": "全部样式"
+    },
+    "presetName": "预设名称",
+    "savePreset": "保存预设",
+    "applyPreset": "套用预设"
+  },
+  "layout": {
+    "title": "智能排版",
+    "scope": "排版范围",
+    "scopeName": {
+      "group": "所选组",
+      "measure": "所在小节",
+      "page": "当前页",
+      "book": "全谱"
+    },
+    "preference": "位置偏好",
+    "placement": {
+      "smart": "智能排版",
+      "below": "下方优先",
+      "above": "上方优先",
+      "inside": "内侧",
+      "outside": "外侧",
+      "aligned": "统一基线",
+      "close": "紧贴音符"
+    },
+    "target": "目标字号",
+    "minimum": "最小字号",
+    "gap": "安全距离",
+    "offset": "最大水平偏移",
+    "minimumHint": "4–20",
+    "gapHint": "0–6",
+    "offsetHint": "0–12",
+    "allowShrink": "允许缩小",
+    "allowFlip": "允许换边",
+    "hint": "目标字号留空时跟随谱线间距。锁定和人工定位的标注保留原位。",
+    "conflict": {
+      "layoutInk": "原谱附近没有足够空白",
+      "layoutSpace": "邻近标注或保护区占用空间",
+      "layoutLimit": "页面边界或偏移限制内无解"
+    },
+    "invalidOptions": "请检查字号下限、安全距离及水平偏移",
+    "prepare": "准备排版…",
+    "progress": "正在排版  $done / $total",
+    "apply": "应用排版",
+    "unsaved": "未保存 · $error",
+    "done": "已排版 $pages 页  ·  放置 $placed  ·  冲突 $conflicts  ·  保护 $protected",
+    "loadFailed": "无法读取排版参数 · $error"
+  }
+}

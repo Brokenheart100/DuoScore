@@ -18,17 +18,19 @@ with pdf.open(source) as book:
     try:
         for span in page.get_texttrace():
             name = span["font"].split("+")[-1].casefold()
+            # SMuFL clef positions also occur in subset/renamed fonts and
+            # separate symbol runs. Keep template voting independent.
+            if (span.get("opacity", 1) > 0 and span.get("type") != 3
+                    and span.get("dir") == (1.0, 0.0) and not page.rotation):
+                for code, glyph, origin, _ in span["chars"]:
+                    if code in (0xE050, 0xE062, 0x1D11E, 0x1D122) and glyph > 0:
+                        clefs.append(["G" if code in (0xE050, 0x1D11E) else "F", *origin])
             for face in families:
                 if name in (face.lower(), face.lower()+"-regular"):
                     count = sum(c[0] in (0xE0A2,0xE0A3,0xE0A4,0xF0AF,0xF0B0,0xF0B1)
                                 for c in span["chars"])
                     if count and span.get("opacity",1)>0 and span.get("type")!=3:
                         hints[face]+=count
-                    if (span.get("opacity", 1) > 0 and span.get("type") != 3
-                            and span.get("dir") == (1.0, 0.0) and not page.rotation):
-                        for code, glyph, origin, _ in span["chars"]:
-                            if code in (0xE050, 0xE062) and glyph > 0:
-                                clefs.append(["G" if code == 0xE050 else "F", *origin])
     except (RuntimeError,ValueError):
         hints.clear()
         clefs.clear()

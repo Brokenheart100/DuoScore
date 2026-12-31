@@ -1,0 +1,41 @@
+{
+  "cancel": "Cancel",
+  "close": "Close",
+  "back": "Back",
+  "done": "Done",
+  "delete": "Delete",
+  "auto": "Auto",
+  "unknown": "Unknown",
+  "no": "No",
+  "ok": "OK",
+  "open": "Open",
+  "none": "None",
+  "pageN": "Page $page",
+  "problem": {
+    "clefConflict": "Conflicting clef results",
+    "unknownClef": "Unknown clef",
+    "geometry": "Head position disagrees with pitch",
+    "offGrid": "Head off the staff line/space grid",
+    "unknownVoice": "Unknown voice",
+    "unknownStaff": "Unknown staff",
+    "unknownMeasure": "Unknown measure",
+    "accidental": "Ambiguous accidental",
+    "shift": "Unclear octave shift",
+    "tie": "Check tie start",
+    "ambiguousStaff": "Check cross-staff relation",
+    "ambiguousVoice": "Check cross-voice relation",
+    "tonality": "Confirm key/tonality",
+    "unknownPitch": "Unknown pitch",
+    "complexAlter": "Review double accidental",
+    "weak": "Low head confidence",
+    "layoutInk": "Not enough blank space near the original score",
+    "layoutSpace": "Blocked by nearby annotations or protected areas",
+    "layoutLimit": "No solution within page bounds or offset limits"
+  },
+  "digit": {
+    "aboveOne": "1 octave dot above",
+    "aboveMany": "$n octave dots above",
+    "belowOne": "1 octave dot below",
+    "belowMany": "$n octave dots below"
+  }
+}

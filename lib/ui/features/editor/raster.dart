@@ -2,7 +2,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../../data/services/app_log.dart';
 import '../../../data/services/pdf_service.dart';
+import '../../../i18n/translations.g.dart';
 
 class PageRaster extends StatefulWidget {
   const PageRaster({
@@ -10,9 +12,11 @@ class PageRaster extends StatefulWidget {
     required this.source,
     required this.index,
     required this.pixels,
+    this.log,
   });
   final RasterSource source;
   final int index, pixels;
+  final AppLog? log;
   @override
   State<PageRaster> createState() => _PageRasterState();
 }
@@ -43,14 +47,31 @@ class _PageRasterState extends State<PageRaster> {
     final token = ++_generation;
     failed = false;
     ui.Image? image;
+    Object? failure;
+    StackTrace? stack;
     try {
       image = await widget.source.render(widget.index, widget.pixels);
-    } catch (e) {
-      debugPrint('页面渲染失败 $e');
+    } catch (e, st) {
+      failure = e;
+      stack = st;
     }
     if (!mounted || token != _generation) {
       image?.dispose();
       return;
+    }
+    if (image == null) {
+      widget.log?.warning(
+        'render.failed',
+        '页面渲染失败',
+        data: {
+          'page': widget.index + 1,
+          'pixels': widget.pixels,
+          'source': widget.source.runtimeType.toString(),
+          if (failure == null) 'reason': 'empty',
+        },
+        error: failure,
+        stackTrace: stack,
+      );
     }
     setState(() {
       failed = image == null;
@@ -69,7 +90,7 @@ class _PageRasterState extends State<PageRaster> {
   Widget build(BuildContext context) => failed
       ? Center(
           child: IconButton(
-            tooltip: '渲染失败，点击重试',
+            tooltip: context.t.reader.renderFailed,
             icon: const Icon(Icons.refresh),
             onPressed: () {
               load();

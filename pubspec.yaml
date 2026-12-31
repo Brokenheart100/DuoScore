@@ -1,7 +1,7 @@
 name: duoscore
 description: DuoScore Windows sheet music reader
 publish_to: 'none'
-version: 0.8.1+9
+version: 0.8.2+10
 
 environment:
   sdk: ^3.13.4
@@ -23,7 +23,11 @@ dependencies:
   shared_preferences: ^2.5.6
   archive: ^4.8.3
   crypto: ^3.0.6
-
+  talker: ^5.4.4
+  talker_flutter: ^5.4.4
+  material_ui: ^1.14.0
+  slang: ^4.19.4
+  slang_flutter: ^4.19.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

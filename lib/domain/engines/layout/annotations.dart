@@ -182,6 +182,63 @@ double staffSpacing(Head h) {
   return height;
 }
 
+int compareHeads(Head a, Head b) {
+  final y = (a.data['y'] as num).compareTo(b.data['y']);
+  if (y != 0) return y;
+  final x = a.x.compareTo(b.x);
+  return x != 0 ? x : a.id.compareTo(b.id);
+}
+
+/// Temporary columns only. Never rewrite chord membership, voice or edit IDs.
+/// Audiveris offsets are relative to the measure. Displaced seconds may be
+/// one head apart, but without timing evidence only accept a close x match.
+List<List<T>> voiceColumns<T>(
+  Iterable<List<T>> groups,
+  Head Function(T) head, {
+  bool Function(T)? independent,
+}) {
+  final ordered = groups.toList()
+    ..sort((a, b) {
+      final ah = head(a.first), bh = head(b.first);
+      final x = ah.x.compareTo(bh.x);
+      return x != 0 ? x : compareHeads(ah, bh);
+    });
+  final columns = <List<T>>[];
+  final last = <(int, int, int?), List<T>>{};
+  for (final group in ordered) {
+    final h = head(group.first);
+    final staff = h.staff;
+    if (staff == null ||
+        independent?.call(group.first) == true ||
+        group.any((a) => head(a).staff != staff)) {
+      columns.add(group);
+      continue;
+    }
+    final key = (h.system, staff, h.bar);
+    final prior = last[key];
+    if (prior != null) {
+      final a = head(prior.first);
+      final t1 = a.data['onset'], t2 = h.data['onset'];
+      final timed =
+          h.bar != null && t1 != null && t1 != '' && t2 != null && t2 != '';
+      final s = min(staffSpacing(a), staffSpacing(h));
+      if ((!timed || t1 == t2) && (a.x - h.x).abs() <= s * (timed ? 1.5 : .5)) {
+        prior.addAll(group);
+        continue;
+      }
+    }
+    final column = List<T>.of(group);
+    last[key] = column;
+    columns.add(column);
+  }
+  for (final column in columns) {
+    if (column.length > 1 && !(independent?.call(column.first) ?? false)) {
+      column.sort((a, b) => compareHeads(head(a), head(b)));
+    }
+  }
+  return columns;
+}
+
 /// Same physical glyph can belong to two voices. Never merge by time or pitch.
 List<Mark> layoutNotes(
   Iterable<MusicalNote> input,
@@ -213,23 +270,15 @@ List<Mark> layoutNotes(
     (groups[group] ??= []).add(member);
   }
   final result = <Mark>[];
-  // Stack simultaneous independent voices without changing chord membership.
-  final ordered = groups.entries.toList()
-    ..sort((a, b) {
-      final x = a.value.first.head.x.compareTo(b.value.first.head.x);
-      if (x != 0) return x;
-      final pitch = b.value.first.pitch!.chromatic.compareTo(
-        a.value.first.pitch!.chromatic,
-      );
-      return pitch != 0 ? pitch : a.key.compareTo(b.key);
-    });
+  final membership = <String, (String, int)>{};
+  for (final entry in groups.entries) {
+    entry.value.sort((a, b) => compareHeads(a.head, b.head));
+    for (final (i, n) in entry.value.indexed) {
+      membership[n.head.id] = (entry.key, i);
+    }
+  }
   final lanes = <Bounds>[];
-  for (final entry in ordered) {
-    final notes = entry.value
-      ..sort((a, b) {
-        final cmp = b.pitch!.chromatic.compareTo(a.pitch!.chromatic);
-        return cmp != 0 ? cmp : a.head.id.compareTo(b.head.id);
-      });
+  for (final notes in voiceColumns(groups.values, (n) => n.head)) {
     final s = notes.map((n) => staffSpacing(n.head)).reduce(min);
     final u = (s * 1.15).clamp(5.0, 18.0);
     final glyphs = [for (final n in notes) Glyph(n.digit!, u)];
@@ -276,8 +325,8 @@ List<Mark> layoutNotes(
       result.add(
         Mark(
           h.id,
-          entry.key,
-          i,
+          membership[h.id]!.$1,
+          membership[h.id]!.$2,
           _read(h.data['box']),
           Bounds(x - g.axis, top, g.width, g.height),
           g,
