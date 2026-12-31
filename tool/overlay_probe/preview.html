@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DuoScore · 符头校对</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px "Segoe UI","Microsoft YaHei",sans-serif;color:#1a3342;background:#e9edef}
+header,nav,footer,.row{display:flex;align-items:center;gap:12px}
+header{height:64px;padding:0 24px;background:#132d3c;color:white}
+header b{font:600 24px Georgia}header span{color:#b9d3dd;border-left:1px solid #53717d;padding-left:16px}
+nav{background:#fff;padding:11px 20px;border-bottom:1px solid #ccd6da;flex-wrap:wrap}
+main{display:grid;grid-template-columns:minmax(0,1fr) 310px;height:calc(100vh - 124px)}
+aside{background:white;padding:24px;overflow:auto;border-left:1px solid #ccd6da}
+#viewport{overflow:auto;padding:22px}#paper{position:relative;background:white;box-shadow:0 3px 12px #1b36421c;margin:auto}
+img{display:block;width:100%;pointer-events:none}
+select,button{background:#fff;color:inherit;border:1px solid #cad6dc;font:inherit;border-radius:6px;min-height:34px;padding:5px 11px;cursor:pointer}button:hover{background:#edf6f8}button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px solid #1459a6}
+h2{font-size:16px;line-height:1.6;margin:0 0 12px}h3{font-size:13px;font-weight:500;margin:0;color:#59717e}
+strong{font:600 34px Georgia;color:#075f76}hr{border:0;border-top:1px solid #dee5e9;margin:20px 0}
+.badge{font-size:12px;border-radius:5px;padding:4px 8px;color:#176454;background:#ddf3eb}
+.alert{color:#982e18;background:#ffe9df}.push{margin-left:auto}
+dl{display:grid;grid-template-columns:94px auto;gap:10px 4px;font-size:13px}dt{color:#657884}dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.hit{position:absolute;min-height:0;min-width:0;padding:0;background:#0a9c9a21;border:1px solid #008b8eaa;border-radius:2px;cursor:crosshair}
+.hit.pitch,.hit.extra,.hit.miss{background:#f04d173d;border:1.5px solid #cb401d;z-index:1}
+.hit.miss{border-style:dashed}.hit:hover,.hit.active{background:#fed26985;outline:2px solid #d59104;z-index:3}
+.hidden .hit{visibility:hidden}.issues .correct,.issues .raw{opacity:0;pointer-events:none}
+p,small{color:#5c7380;line-height:1.75}small{font-size:12px}.row{justify-content:space-between}
+#compare{border-radius:7px;background:#f3f6f7;padding:12px;margin-top:12px}#compare div{padding:3px 0;font-size:13px}
+@media(max-width:920px){main{grid-template-columns:minmax(0,1fr) 258px;height:calc(100vh - 170px)}aside{padding:15px}header span{display:none}}
+</style>
+<header><b>DuoScore</b><span>原谱校对 · P0</span><div class="push" id="count"></div></header>
+<nav><select id="page" aria-label="选择谱页"></select><button id="prev" aria-label="上一页">‹</button><button id="next" aria-label="下一页">›</button>
+<button id="minus">−</button><button id="fit">适宽</button><button id="plus">＋</button>
+<label><input type="checkbox" checked id="boxes"> 符头框</label><label><input type="checkbox" id="issues"> 只看差异</label>
+<button id="jump" class="push">下一处差异</button></nav>
+<main><section id="viewport"><div id="paper"><img alt="识别输入谱页" id="sheet"></div></section>
+<aside><h2 id="title"></h2><div class="row"><h3>所选符头模板</h3><b id="font"></b></div>
+<div id="compare"></div><p id="why"></p>
+<hr><div class="row"><strong id="pitch">—</strong><span id="state" class="badge"></span></div>
+<dl id="details"></dl><hr><small id="help"></small></aside></main>
+<script id="data" type="application/json">__PAYLOAD__</script>
+<script>
+const $=id=>document.getElementById(id), pages=JSON.parse($('data').textContent);
+let page,selected,scale=1,items,problems;
+const labels={correct:'吻合',miss:'漏检',pitch:'音高错误',extra:'误检',raw:'未核对'};
+const reasons={'font-hint':'页面字体线索与识别评分均达标',manual:'手动指定',ranked:'按识别质量排序',weak:'证据不足',partial:'部分候选不可用',tie:'分数接近，建议复核','no-valid-template':'无有效候选','no-music':'无谱页'};
+function details(fields){
+ $('details').replaceChildren();
+ for(let [k,v] of Object.entries(fields)){
+  for(let [tag,value] of [['dt',k],['dd',v]]){
+   let el=document.createElement(tag);el.textContent=value==null||value===''?'未知':value;$('details').append(el)
+  }
+ }
+}
+function select(i,scroll=false){
+ const d=items[i];if(!d)return;
+ const n=d.prediction||{},a=d.reference||{};
+ $('paper').querySelector('.active')?.classList.remove('active');
+ selected=i;let b=$('paper').querySelector('[data-index="'+i+'"]');b.classList.add('active');
+ if(scroll)b.scrollIntoView({block:'center',inline:'center'});
+ $('pitch').textContent=n.pitch||'—';$('state').textContent=labels[d.status];
+ $('state').className='badge'+(problems.includes(i)?' alert':'');
+ details({'原谱页':page.meta.page,'谱表':n.staff??a.staff,'小节':n.measure,'声部':n.voice,
+ '和弦 ID':n.chord,'来源':n.id?'Audiveris · Head #'+n.id:'绘制记录 #'+a.id,
+ '符头类型':n.shape,'符头评分':n.grade?.toFixed(3),'中心 pt':[(n.x??a.x).toFixed(2),(n.y??a.y).toFixed(2)].join(', '),
+ '边框 pt':n.box?.map(x=>+x.toFixed(2)).join(', '),'参考音高':a.pitch,'位置误差':d.error==null?null:d.error.toFixed(3)+' s'});
+}
+function resize(z){
+ scale=Math.max(.55,Math.min(4,z));
+ $('paper').style.width=Math.max(480,($('viewport').clientWidth-44)*scale)+'px';
+ $('fit').textContent=scale===1?'适宽':Math.round(scale*100)+'%';
+}
+function show(idx){
+ page=pages[idx];$('page').selectedIndex=idx;
+ $('title').textContent=page.title;$('sheet').src=page.image;
+ $('font').textContent=page.selected||'—';$('compare').replaceChildren();
+ for(let t of page.trials){
+  let div=document.createElement('div');div.className='row';
+  for(let str of [t.request,t.error?'失败':(t.score*100).toFixed(2)+' 分']){
+   let span=document.createElement('span');span.textContent=str;div.append(span)
+  }$('compare').append(div)
+ }
+ $('why').textContent=page.reason.split('+').map(k=>reasons[k]||k).join(' · ');
+ $('prev').disabled=idx===0;$('next').disabled=idx===pages.length-1;
+ const [w,h]=page.meta.size; $('paper').style.aspectRatio=w+'/'+h;
+ $('paper').querySelectorAll('.hit').forEach(el=>el.remove());
+ items=page.items;problems=[];selected=-1;
+ items.forEach((d,i)=>{
+  const n=d.prediction||d.reference,b=document.createElement('button');
+  if(!['correct','raw'].includes(d.status))problems.push(i);
+  b.className='hit '+d.status;b.dataset.index=i;
+  const [x,y,bw,bh]=n.box||[n.x-n.s*.6,n.y-n.s*.5,n.s*1.2,n.s];
+  Object.assign(b.style,{left:(100*x/w)+'%',top:(100*y/h)+'%',width:(100*bw/w)+'%',height:(100*bh/h)+'%'});
+  b.title='谱表 '+(n.staff??'未知')+' · '+(n.pitch||'?')+' · '+labels[d.status];
+  b.onclick=()=>select(i);$('paper').append(b)
+ });
+ $('count').textContent=items.filter(d=>d.prediction).length+' 个识别符头'+(page.checked?'　/　'+problems.length+' 处差异':'');
+ $('jump').disabled=!problems.length;$('issues').disabled=!problems.length;$('issues').checked=false;
+ $('boxes').checked=true;$('paper').className='';$('viewport').scrollTop=0;
+ $('help').textContent='点击任意符头查看数据。边框依次为左、上、宽、高。s 为谱线间距。'+(page.checked?'红色表示与参考记录不符。':'此页没有参考记录。');
+ $('pitch').textContent='—';$('state').textContent='';details({});resize(1);select(0)
+}
+pages.forEach((p,i)=>$('page').add(new Option(p.title,i)));
+$('page').onchange=()=>show($('page').selectedIndex);
+$('next').onclick=()=>show($('page').selectedIndex+1);$('prev').onclick=()=>show($('page').selectedIndex-1);
+$('jump').onclick=()=>{ $('boxes').checked=true;$('paper').classList.remove('hidden');select(problems.find(i=>i>selected)??problems[0],true) };
+$('boxes').onchange=()=>$('paper').classList.toggle('hidden',!$('boxes').checked);
+$('issues').onchange=()=>{ $('paper').classList.toggle('issues',$('issues').checked);if($('issues').checked)$('jump').click() };
+$('plus').onclick=()=>resize(scale+.25);$('minus').onclick=()=>resize(scale-.25);$('fit').onclick=()=>resize(1);
+window.onresize=()=>resize(scale);show(0)
+</script></html>

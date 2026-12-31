@@ -1,0 +1,14 @@
+/artifacts/
+/docs/sheets/
+/output/playwright/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.pyc
+/.venv/
+.dart_tool/
+.flutter-plugins-dependencies
+.idea/
+*.iml
+/build/
+/coverage/

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "scale": 4,
+  "families": ["Bravura", "Leland", "Primus"],
+  "early": 0.94,
+  "minimum": 0.62,
+  "tie": 0.012,
+  "timeout": 135,
+  "weights": {"grade": 0.45, "grid": 0.20, "link": 0.20, "rhythm": 0.15},
+  "penalties": {"duplicate": 0.35, "orphan": 0.25, "gap": 0.20}
+}

@@ -1,0 +1,9 @@
+* text=auto
+*.pdf binary
+*.sqlite binary
+*.ico binary
+# Keep reference hashes stable and preserve trailing empty TSV columns.
+test/fixtures/**/*.json -text whitespace=cr-at-eol
+test/fixtures/**/*.tsv -text whitespace=-blank-at-eol
+assets/omr/*.java text eol=lf
+assets/omr/*.py text eol=lf

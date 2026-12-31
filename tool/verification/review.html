@@ -1,0 +1,84 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DuoScore · 参考谱核对</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#213747;background:#edf1f3;font:14px "Segoe UI","Microsoft YaHei",sans-serif}
+header,nav{display:flex;align-items:center;gap:10px;padding:12px 20px;flex-wrap:wrap}
+header{background:#132d3c;color:white;height:56px}header b{font:600 24px Georgia;margin-right:10px}
+nav,aside{background:white}main{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:calc(100vh - 116px)}
+aside{padding:20px;overflow:auto}button,select,input{font:inherit;color:inherit;border:1px solid #bccbd5;background:#fff;padding:7px;border-radius:5px;min-width:0}
+button{padding:7px 12px;cursor:pointer}button:disabled{opacity:.5}label{display:grid;grid-template-columns:108px minmax(0,1fr);align-items:center;margin:9px 0}
+#view{overflow:auto}#paper{margin:15px;position:relative;width:145%}img{width:100%;display:block}
+.dot{position:absolute;padding:0;border-radius:50%;border:1px solid #168480;background:#16848033;transform:translate(-50%,-50%)}
+.done{border:2px solid #1f845b;background:#a2e8ba80}.current{border:2px solid #de5e2e;background:#ffbf5e88;outline:2px solid white}
+#ok{background:#00685f;color:white;width:100%;border:none;padding:12px}h2{font-size:18px}small,p{color:#556c7b;line-height:1.6}#count{margin-left:auto}
+</style>
+<header><b>DuoScore</b>参考谱核对 · 不显示引擎答案<span id="count"></span></header>
+<nav><select id="page" aria-label="页"></select><button id="prev">上一音</button><button id="next">下一音</button><button id="open">导入进度</button><input id="file" type="file" hidden accept=".json"><button id="save">导出复核记录</button><button id="zoom">适宽</button></nav>
+<main><section id="view"><div id="paper"><img id="img" alt="原稿"></div></section><aside>
+<h2 id="heading"></h2><small>请对照原稿逐音核对。第一轮记录参考值，第二轮复核。可直接修改字段。和弦成员共用组号，单音留空。</small>
+<form id="editor">
+<label>谱表序号<input id="staff" type="number" min="1" required></label>
+<label>音高<input id="pitch" pattern="[A-G][0-9]" required></label>
+<label>中心 X (pt)<input id="x" type="number" step="any" required></label>
+<label>中心 Y (pt)<input id="y" type="number" step="any" required></label>
+<label>线间距 (pt)<input id="s" type="number" min="0.01" step="any" required></label>
+<label>和弦组号<input id="chord"></label>
+<label>分歧与备注<input id="comment"></label>
+<button id="ok">确认并转到下一项</button></form>
+<p id="info"></p><p>进度仅存于当前页，关闭前请导出。若发现漏画、多画或位置分歧，请写入备注，核准后另存新版真值并重算。</p></aside></main>
+<script id="payload" type="application/json">__PAYLOAD__</script>
+<script>
+const $=x=>document.getElementById(x), all=JSON.parse($('payload').textContent);
+let progress={},page=0,i=0,dirty=false;
+const fields=['staff','pitch','x','y','s','chord','comment'];
+const total=all.reduce((s,p)=>s+p.notes.length,0);
+function key(n){return all[page].key+'/'+n.id}
+function focusNote(j){
+ i=j;const n=all[page].notes[i],revs=progress[key(n)]||[],value=revs.at(-1)||n;
+ document.querySelector('.current')?.classList.remove('current');
+ const b=$('paper').querySelectorAll('.dot')[j];b.classList.add('current');
+ b.scrollIntoView({block:'center',inline:'center'});
+ $('heading').textContent=all[page].key+' · 第 '+(i+1)+' / '+all[page].notes.length+' 音';
+ fields.forEach(f=>$(f).value=value[f]??'');
+ $('count').textContent='已记录 '+Object.keys(progress).length+' / '+total+'　已复核 '+Object.values(progress).filter(x=>x.length===2).length;
+ $('info').textContent=['等待第一轮记录','等待第二轮复核','已复核。再次提交会更新复核值。'][revs.length];
+}
+function show(idx,j=0){
+ page=idx;const p=all[page];$('page').selectedIndex=page;
+ $('img').src=p.image;$('paper').style.aspectRatio='600/800';
+ $('paper').querySelectorAll('.dot').forEach(e=>e.remove());
+ p.notes.forEach((n,k)=>{
+ let b=document.createElement('button');b.className='dot'+(progress[key(n)]?.length===2?' done':'');
+ b.setAttribute('aria-label','符头 '+n.id);b.style.cssText='left:'+n.x/6+'%;top:'+n.y/8+'%;width:1.15%;height:.72%';
+ b.onclick=()=>focusNote(k);$('paper').append(b)
+ });focusNote(j);
+}
+function advance(n){
+ const j=i+n;if(j>=0&&j<all[page].notes.length)focusNote(j);
+ else{let idx=(page+n+all.length)%all.length;show(idx,n>0?0:all[idx].notes.length-1)}
+}
+$('editor').onsubmit=e=>{
+ e.preventDefault();const n=all[page].notes[i],k=key(n);
+ const row=Object.fromEntries(fields.map(f=>[f,['pitch','chord','comment'].includes(f)?$(f).value:Number($(f).value)]));
+ (progress[k]??=[])[Math.min(progress[k].length,1)]=row;dirty=true;
+ if(progress[k].length===2)document.querySelector('.current').classList.add('done');advance(1)
+};
+$('save').onclick=()=>{
+ const data={sources:all.map(p=>[p.key,p.sha256]),progress};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+ a.download='duoscore-review.json';a.click();dirty=false;
+};
+$('open').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+ try{
+ const d=JSON.parse(await e.target.files[0].text());
+ if(JSON.stringify(d.sources)!==JSON.stringify(all.map(p=>[p.key,p.sha256]))||!d.progress)throw Error();
+ if(dirty&&!confirm('用文件中的记录替换当前进度？'))return;
+ progress=d.progress;dirty=false;show(0)
+ }catch{alert('文件无效或样本版本不一致')}
+};
+$('zoom').onclick=()=>{const fit=$('zoom').textContent==='适宽';$('paper').style.width=fit?'calc(100% - 30px)':'145%';$('zoom').textContent=fit?'放大':'适宽';focusNote(i)};
+$('prev').onclick=()=>advance(-1);$('next').onclick=()=>advance(1);
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}};
+all.forEach((p,i)=>$('page').add(new Option(p.key,i)));$('page').onchange=()=>show($('page').selectedIndex);show(0)
+</script></html>
