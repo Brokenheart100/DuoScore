@@ -107,7 +107,7 @@ jobs:
         run: flutter pub get
 
       - name: Cache runtime downloads
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/ci-runtime/downloads
           key: ${{ runner.os }}-${{ env.RUNTIME_CACHE_KEY }}
