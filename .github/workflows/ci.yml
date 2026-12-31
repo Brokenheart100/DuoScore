@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 35
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -35,7 +35,7 @@ jobs:
           cache: true
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -52,10 +52,14 @@ jobs:
         run: |
           dart run build_runner build
           dart run slang
-          $dirty = git status --porcelain --untracked-files=all
-          if ($dirty) {
+          # git status can report stale stat/CRLF differences on fresh Windows
+          # runners even when the bytes match; compare normalized content instead.
+          git add -A -- lib windows
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
             Write-Host 'Generated code is out of date:'
-            Write-Host $dirty
+            git diff --cached --stat
+            git diff --cached --name-only
             exit 1
           }
 
@@ -79,7 +83,7 @@ jobs:
         run: ./tool/ci/package-app.ps1 -OutputDirectory artifacts/ci
 
       - name: Upload app build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: duoscore-windows-x64-app
           path: |
