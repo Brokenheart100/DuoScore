@@ -1,5 +1,5 @@
 pymupdf==2.3
-pypdfium2==5.15.2
+pypdfium2==5.16.1
 fonttools==4.62.1
 opencv-python-headless==4.13.0.92
 numpy==2.4.2
