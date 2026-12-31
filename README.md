@@ -1,5 +1,7 @@
 # DuoScore
 
+[![CI](https://github.com/Brokenheart100/DuoScore/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Brokenheart100/DuoScore/actions/workflows/ci.yml) [![Release](https://github.com/Brokenheart100/DuoScore/actions/workflows/release.yml/badge.svg)](https://github.com/Brokenheart100/DuoScore/actions/workflows/release.yml)
+
 Windows 版五线谱 PDF 阅读器。支持本机 Audiveris 后台识别、三种符头模板选择、断点恢复、音高校对与简谱转换。支持在原谱上查看简谱、对照符头和逐项校对疑点。支持自动避让、局部重排、人工编辑、撤销重做和重识别合并。可保存可移植工程，并在原谱上导出矢量简谱。
 
 ## Windows x64 完整包
@@ -33,6 +35,13 @@ flutter run -d windows
 ```
 
 也可提供 AUDIVERIS_HOME、JAVA_HOME、DUOSCORE_PYTHON。-Offline 仅从本机缓存解析 Flutter 依赖。构建脚本通过 vswhere 定位 x64 CRT，也可用 -Crt 指定 Visual Studio 的 Microsoft.VC*.CRT 目录。产物位于 `artifacts/portable`，包含 ZIP 和同名 JSON 摘要清单。-Verify 额外在中文路径复测，需在构建机留出解压空间。公开分发前另行核实第三方组件许可。
+
+## 持续集成与发布
+
+- GitHub Actions 持续集成（[ci.yml](.github/workflows/ci.yml)）：推送 `main` 或提交 Pull Request 时，在 Windows x64 上检查生成代码一致性、Dart 格式、`flutter analyze`、Flutter 测试、Python 测试与 Windows Release 构建，并上传仅应用包 artifact。
+- 持续发布（[release.yml](.github/workflows/release.yml)）：推送 `v*` 标签或手动触发时，构建完整便携包（自动下载并校验 Audiveris 5.11.0、Temurin JDK 25.0.4.1+1、Python 3.14、PyMuPDF 2.3、fontTools 4.62.1 与 x64 CRT）与仅应用包，生成 SHA-256 校验和并发布到 GitHub Releases；支持 `draft=true` 先创建草稿验收。
+- 手动触发草稿：`gh workflow run release.yml -f tag=v0.8.2 -f draft=true`。发布标签必须与 `pubspec.yaml` 版本一致（当前为 `v0.8.2` 或 `v0.8.2-*`）。
+- 工作流细节、固定运行时哈希、权限与限制见 [CI/CD 说明](docs/ci.md)，本次实际运行记录见 [CI/CD 验收记录](docs/verification/ci.md)。
 
 ## 阅读
 

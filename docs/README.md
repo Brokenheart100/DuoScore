@@ -14,6 +14,7 @@
 | 为什么这样管理原谱、工作区和工程快照 | [原谱与校正分层](decisions/0001-offline-overlay.md) · [Riverpod 与 Drift](decisions/0002-riverpod-drift.md) |
 | 运行日志如何记录、落盘和查看 | [Talker 结构化运行日志](decisions/0003-talker-logging.md) |
 | 如何切换深色主题与界面语言 | [主题与国际化](decisions/0004-theme-and-i18n.md) |
+| 如何自动验证、打包和发布 | [持续集成与发布](ci.md) · [CI/CD 验收记录](verification/ci.md) |
 | 每个阶段做什么，达到什么条件才能通过 | [分阶段开发与验收计划](tasks/plan.md) |
 | 下一项任务、依赖和验证动作 | [开发任务清单](tasks/todo.md) |
 | 怎样准备样本、计算指标和留存证据 | [验收规范与记录模板](acceptance.md) |

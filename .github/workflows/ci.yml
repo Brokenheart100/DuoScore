@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.47.5'
+  PYTHON_VERSION: '3.14'
+
+jobs:
+  verify:
+    name: Verify (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tool/requirements-p0.txt
+
+      - name: Install Python test dependencies
+        run: python -m pip install --disable-pip-version-check -r tool/requirements-p0.txt
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Check generated code is up to date
+        shell: pwsh
+        run: |
+          dart run build_runner build
+          dart run slang
+          $dirty = git status --porcelain --untracked-files=all
+          if ($dirty) {
+            Write-Host 'Generated code is out of date:'
+            Write-Host $dirty
+            exit 1
+          }
+
+      - name: Check Dart formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Static analysis
+        run: flutter analyze
+
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Run Python tests
+        run: python -m pytest -q
+
+      - name: Build Windows release
+        run: flutter build windows --release --no-pub
+
+      - name: Package app build
+        shell: pwsh
+        run: ./tool/ci/package-app.ps1 -OutputDirectory artifacts/ci
+
+      - name: Upload app build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: duoscore-windows-x64-app
+          path: |
+            artifacts/ci/DuoScore-*-Windows-x64-App.zip
+            artifacts/ci/DuoScore-*-Windows-x64-App.sha256
+          if-no-files-found: error
+          retention-days: 14
