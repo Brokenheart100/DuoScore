@@ -79,15 +79,19 @@ $assetFiles = @(Get-ChildItem -LiteralPath $assetsFull -File |
     Sort-Object Name |
     ForEach-Object { $_.FullName })
 
-& gh api "repos/$Repository/releases/tags/$Tag" *> $null
+# Always build complete argument arrays: mixing an array splat with explicit
+# subcommands duplicates the leading words (gh sees "release create release create ...").
+& gh @('api', "repos/$Repository/releases/tags/$Tag") *> $null
 $exists = ($LASTEXITCODE -eq 0)
 $draftValue = if ($Draft) { 'true' } else { 'false' }
 $preValue = if ($Prerelease) { 'true' } else { 'false' }
 if ($exists) {
     Write-Host "Updating existing release $Tag (draft=$draftValue, prerelease=$preValue) ..."
-    & gh release edit $Tag --title "DuoScore $Version" --notes-file $NotesPath "--draft=$draftValue" "--prerelease=$preValue"
+    $editArgs = @('release', 'edit', $Tag, '--title', "DuoScore $Version", '--notes-file', $NotesPath, "--draft=$draftValue", "--prerelease=$preValue")
+    & gh @editArgs
     if ($LASTEXITCODE -ne 0) { throw "gh release edit failed ($LASTEXITCODE)" }
-    & gh release upload $Tag @assetFiles --clobber
+    $uploadArgs = @('release', 'upload', $Tag) + $assetFiles + @('--clobber')
+    & gh @uploadArgs
     if ($LASTEXITCODE -ne 0) { throw "gh release upload failed ($LASTEXITCODE)" }
 } else {
     Write-Host "Creating release $Tag (draft=$draftValue, prerelease=$preValue) ..."
@@ -98,7 +102,7 @@ if ($exists) {
     )
     if ($Draft) { $createArgs += '--draft' }
     if ($Prerelease) { $createArgs += '--prerelease' }
-    & gh release create @createArgs
+    & gh @createArgs
     if ($LASTEXITCODE -ne 0) { throw "gh release create failed ($LASTEXITCODE)" }
 }
 Write-Host "Release $Tag published (draft=$draftValue). Asset count: $($assetFiles.Count)"
