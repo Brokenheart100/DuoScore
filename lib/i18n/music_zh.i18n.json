@@ -1,7 +1,4 @@
 {
-  "reviewAction": "音高校对",
-  "title": "音高校对   ·   第 $page 页",
-  "closeTooltip": "关闭校对",
   "loadFailed": "读取失败 · $error",
   "noteCount": "$count 个符头",
   "issuesOnly": "仅疑点 · $count",

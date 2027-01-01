@@ -75,7 +75,7 @@ P1 使用 pdfrx 和 PDFium 读取并渲染页面，`lib/domain/page_geometry.dar
 | 接口 | 输入、输出和失败处理 |
 | --- | --- |
 | `recognize(request)` | 输入文档摘要、页集合、图像变换、工程模式、单页覆盖、选择策略版本、其他配置、引擎版本、任务 ID 和起始修订。按页返回成功、无谱、失败或取消及逐页模板诊断，部分失败不清空成功页 |
-| `progress(jobId)` 与 `cancel(jobId)` | 进度以页和步骤呈现，未知耗时显示当前步骤。取消后停止派发并回收该任务的子进程，迟到事件不得提交 |
+| `progress(jobId)` 与 `cancel(jobId)` | 进度以页和步骤呈现，未知耗时显示当前步骤；`JobProgress.fraction/percent` 把已完成页与当前页的阶段权重合成 0–1 总进度供 UI 显示百分比（`检查引擎` 0、`准备页面` .1、`渲染页面` .2、候选模板 .4/.6/.8、`提交识别结果` .9；未知阶段按 .3 估算，页提交完成后 `completed` 加一并计入 100%）。取消后停止派发并回收该任务的子进程，迟到事件不得提交 |
 | `relayout(scope, constraints)` | 输入范围、样式和固定障碍，返回新位置、冲突原因和受影响 ID。范围外对象只参与避让 |
 | `merge(previous, candidate)` | 输出已匹配、待确认、未匹配及改动摘要。提交前检查工程修订，过期结果需要重新合并 |
 | `save(snapshot)` 与 `export(snapshot, target)` | 使用同一不可变快照。失败保留原文件及未保存状态，成功返回目标文件与告警 |
@@ -129,7 +129,7 @@ P1 使用 pdfrx 和 PDFium 读取并渲染页面，`lib/domain/page_geometry.dar
 
 ### P6 编辑与恢复
 
-- [编辑模型](../lib/ui/features/editor/edit_model.dart)处理选择、框选和吸附预览。[领域层](../lib/domain/use_cases/edit_marks.dart)按默认、工程、页面、谱表、小节、组、标注逐属性求值。原始自动坐标与手动坐标分开保留。组内间距、八度点和字号进入布局测量，颜色单独覆盖。锁定保存有效显示快照，音乐结果变化时面板提示。
+- [编辑模型](../lib/ui/features/editor/edit_model.dart)处理选择、框选、自由拖动与可选吸附预览。拖动简谱数字在阅读和编辑模式下都可用：按下命中的标注即开始移动（`begin(box: editing)`），松手由 `Reader.submit` 经 `Editor.patch` 提交为一条可撤销的“移动标注”命令；拖动空白在阅读模式下平移页面，在完整编辑模式下框选。`snap` 默认关闭（`snappedDelta` 仅在对齐需要时由编辑面板开关启用），因此数字跟随指针落在任意位置。锁定标注不响应拖动；越界位置保留并在右侧提示。[领域层](../lib/domain/use_cases/edit_marks.dart)按默认、工程、页面、谱表、小节、组、标注逐属性求值。原始自动坐标与手动坐标分开保留。组内间距、八度点和字号进入布局测量，颜色单独覆盖。锁定保存有效显示快照，音乐结果变化时面板提示。
 - [编辑仓库](../lib/data/repositories/editor.dart)按工作区和页保存人工覆盖、补漏、预设和删除标记。补漏使用独立 ID，纳入 MusicStore 的音乐校对。Riverpod 订阅同一 SQL 查询读出的自动结果和人工覆盖，保证页面读到同一修订。原稿检测在独立 Isolate 只使用前景掩模和可传递的几何数据。
 - [命令历史](../lib/data/repositories/edit_history.dart)按操作范围比较事务前后的可编辑行，成功提交后才把差异加入会话栈。回放前校验当前行与预期快照，拒绝覆盖后来写入的内容。每次撤销、重做单独递增工程修订。识别作业、引擎缓存和原稿不回滚。
 - [批次匹配](../lib/domain/engines/matching/reconcile.dart)要求同系统、谱表、小节，距离不超过两侧较小谱间距的 0.55 倍，候选双向唯一，音高、变音、声部与和弦对应一致。[合并](../lib/data/repositories/merge_edits.dart)在确认时复查活动批次、候选和修订。明确匹配保存原编辑身份，其他项保留原符头、标注、覆盖、音乐校对和原因。重识别与切换批次分开，预览过期需重新打开。
@@ -291,7 +291,8 @@ flowchart LR
 - [app_settings.dart](../lib/app/app_settings.dart)：`AppSettings(themeMode: ThemeMode.system, locale: AppLocale.zh)`；`parseThemeMode`/`parseAppLocale` 校验未知值并回退默认；`AppSettingsStore` 抽象由 `PrefsSettingsStore`（`SharedPreferencesAsync`）实现，测试用 `MemorySettingsStore`。键为 `appearance.themeMode`（`system`/`light`/`dark`）与 `appearance.locale`（`zh`/`en`）。
 - [main.dart](../lib/main.dart) 在创建日志后读取偏好为 `initialSettings`，调用 `LocaleSettings.setLocale` 并记录 `app.settings_loaded`；`ProviderScope` 用 `appSettingsProvider.overrideWith` 注入控制器与同一存储。偏好读取失败回退默认值；写入失败保留本次会话的内存选择。
 - [DuoScore.build](../lib/app/duoscore.dart) 监听 `appSettingsProvider`，把 `theme`/`darkTheme`/`themeMode` 与 `locale`/`supportedLocales`/`localizationsDelegates` 交给 `MaterialApp`。默认主题跟随 Windows；默认语言固定为简体中文（不跟随系统语言），避免既有中文工作流与测试在英文系统上意外切换。
-- [settings.dart](../lib/ui/features/settings.dart) 的 `AppSettingsButton` 打开 `AppSettingsDialog`：圆角 `Dialog` 带渐变头部（图标、标题、说明、关闭按钮）、分组标签与底部“偏好仅保存在本机”提示；`ChoiceChip` 选择 跟随系统/浅色/深色 与 简体中文/English，点击即调用控制器并重建整个应用。首页右上角始终显示日志与设置入口（窗口窄于 700 时日志按钮只显示图标；窄于 340 时品牌只保留图标）；阅读器顶栏在宽度 ≥ 520 时显示日志与设置图标，更窄时隐藏以避免裁剪，回首页仍可进入设置。
+- [settings.dart](../lib/ui/features/settings.dart) 的 `AppSettingsDialog`（由左侧栏“外观”或 `showAppSettingsDialog` 打开，`AppSettingsButton` 仍可独立使用）：圆角 `Dialog` 带渐变头部（图标、标题、说明、关闭按钮）、分组标签与底部“偏好仅保存在本机”提示；`ChoiceChip` 选择 跟随系统/浅色/深色 与 简体中文/English，点击即调用控制器并重建整个应用。
+- 应用级左侧导航栏（leftbar）在 [leftbar.dart](../lib/ui/features/leftbar.dart) 的 `AppLeftBar` 中实现，由 [duoscore.dart](../lib/app/duoscore.dart) 放在 `Scaffold.body` 的 `Row` 最左侧，与首页/阅读器内容并列，因此两个页面共享同一入口。展开宽 224、折叠宽 72（`AnimatedContainer` 200ms）；展开时顶部为品牌（点击回首页）与折叠箭头，下面依次为“导航”分组（首页、打开乐谱）、“当前乐谱”分组（阅读器中显示文件名去扩展名的胶囊选中态）以及底部固定的“运行日志”“外观”入口。折叠后只保留品牌图标、折叠箭头与各入口图标，tooltip 保留可访问名称；内部 `LayoutBuilder` 根据实际宽度决定图标态或文字态，`_RailItem` 在宽度小于 112 时切换为居中图标，避免折叠动画中间帧溢出。窗口宽度 < 960 时强制折叠且不显示展开箭头；< 320 时整个侧栏隐藏，首页/阅读器只显示窗口过小提示。阅读器顶栏不再重复放置日志/设置/品牌/返回首页入口，也不放缩略图开关，只保留缩放/适页工具、文件名与编辑/工程/识别/打开操作；返回首页走侧栏“首页”或品牌。缩略图轨的开关只在轨标题行右侧（`view_carousel_outlined`），点击收起缩略图轨；当轨收起且 `maxWidth - 面板宽度 ≥ 520` 时底栏显示唯一的恢复按钮。首页也不再重复顶栏品牌。侧栏不持有业务状态，不改变任何工作流或数据。
 
 ### 8.3 Slang 生成与运行时
 
@@ -301,7 +302,7 @@ flowchart LR
 
 ### 8.4 覆盖范围与限制
 
-- 已本地化：首页、阅读器顶栏/底栏、缩略图轨、标注栏与全谱疑点、编辑标注面板、合并预览、排版对话框、音高校对与编辑对话框、识别面板、符头详情、保存/导出菜单与预检/预览对话框、错误横幅、文件选择器标签、设置对话框、日志查看器标题/返回提示，以及 UI 层产生的校验、兜底与提示文案。中文默认值与既有文案逐字一致；英文提供完整对应键。
+- 已本地化：首页、阅读器顶栏/底栏、缩略图轨、标注栏与全谱疑点、编辑标注面板、合并预览、排版对话框、右侧栏的简谱修改与音高校对页签（含内联符头详情与音高/唱名编辑对话框）、识别面板、保存/导出菜单与预检/预览对话框、错误横幅、文件选择器标签、设置对话框、日志查看器标题/返回提示，以及 UI 层产生的校验、兜底与提示文案。中文默认值与既有文案逐字一致；英文提供完整对应键。
 - 仍为中文诊断（本次不改数据/归档契约）：`lib/domain/**` 与 `lib/data/**` 产生的异常与警告文本（`LibraryError.message`、`RecognitionFailure` 及其持久化的 `recognition_pages.failure`、识别模板试验错误、`pdf_export.dart` 的预检警告）；领域枚举标签（`Problem.label`、`RecognitionStatus.label`、`Placement`/`LayoutScope`/`StyleScope` 等）；识别进度中的引擎阶段原文（“检查引擎/准备页面/提交识别结果/渲染页面”，回退原文显示）；Talker 日志正文与 `TalkerScreen` 内置英文按钮。英文界面在错误、领域标签与日志中会混有中文；完整解决需要稳定错误码/枚举标签映射与旧归档兼容迁移（见 ADR-0004）。
 - 首页最近打开时间仍为 ISO 风格本地时间字符串截断，未按语言格式化；无复数规则、RTL 或中文/英文以外语言。
 
@@ -310,4 +311,11 @@ flowchart LR
 - `test/appearance_i18n_test.dart`：浅/深色关键配色对比度（主要文字、次要文字、强调、警示、错误与危险横幅 ≥ 4.5:1，白纸保持白色）；`buildAppTheme` 的扩展/色板/色板角色；偏好解析、未知值回退与写入次数；全部 `*_zh.i18n.json` 与 `*_en.i18n.json` 的键集合与非空值一致；`AppLocale`/Flutter 本地化代理支持 zh/en；真实 `DuoScore` 以深色英文启动，打开设置后切换为简体中文与浅色并写入偏好。
 - 既有 `test/reader_test.dart`、`test/log_viewer_test.dart`、`test/logging_test.dart` 与集成测试断言的中文默认值保持不变；`test/log_viewer_test.dart` 增加了 `TranslationProvider` 包装。
 - 视觉与持久化验收：Windows Release 构建后在真实窗口中分别查看浅色/深色、简体中文/English，并重启确认主题与语言恢复，记录见[外观与语言验收记录](verification/appearance-i18n.md)。
+- 左侧导航栏（2027-01-01）：`test/leftbar_test.dart` 4 项覆盖展开态品牌/导航/日志/外观入口、日志查看器与设置对话框往返、折叠/展开切换与 tooltip 可访问名称、阅读器中的当前乐谱胶囊与“首页”返回、窄窗口自动折叠（<960）与隐藏（<320）及恢复；真实 Release 窗口验证了展开、折叠、再展开、日志查看器、外观对话框与阅读器中的当前乐谱显示，截图见[外观与语言验收记录](verification/appearance-i18n.md#leftbar-2027)。
+- 简谱修改栏 rightbar（2027-01-01，后合并音高校对与符头详情）：[rightbar.dart](../lib/ui/features/editor/rightbar.dart) 的 `RightBar extends ConsumerStatefulWidget` 是阅读器右侧常驻面板，头部有“简谱”和“音高校对”两个页签（`RightBarMode.notation` / `RightBarMode.review`）。已识别出谱面且未打开完整编辑/识别面板时显示：**简谱**页签要求宽度 ≥ 960（宽 `min(296, maxWidth × .32)`，占用画布布局宽度 `box.maxWidth - rail - panel - rightbarWidth`）；通过“校对所选”或符头框显式打开的**音高校对**页签在宽度 ≥ 720 时也显示（此时页签切换隐藏，仅保留关闭按钮）。
+  - 简谱页签：未选中时显示空态与“编辑标注”按钮；选中后提供数字 1–7、升降号（降/还原/升）、八度点（减点/无点/加点，范围 −4…+4）与“恢复唱名”（全部走 `Editor.patch`/`transformMarks(ToolAction.clearDigit)`），以及实际音高的升/降八度（`Editor.music(MusicEdit.pitch(...))`）；锁定标注禁用修改并显示“解锁”（`ToolAction.unlock`）。底部“更多编辑…”调用 `toggleEditor()` 打开现有完整 `EditPanel`；`RightBar` 头部关闭按钮与顶栏恢复按钮（`Icons.view_sidebar_rounded`, `t.rightbar.show`）互斥，保证只有一个折叠入口。全部操作经 `Reader.submit()` 统一错误提示与撤销历史。
+  - 音高校对页签：合并了原 [music_review.dart](../lib/ui/features/music/music_review.dart)（已删除）的整页音高校对弹窗与 [heads_overlay.dart](../lib/ui/features/recognition/heads_overlay.dart) 中的符头详情弹窗。栏内顶部为本页符头列表（可切“仅疑点”，显示音高、谱表/小节、疑点与简谱），下方为所选音符详情：位置、唱名方式、识别值 → 实际音高、谱号与调号依据、疑点、可移除的已应用修正，以及内联的符头元数据（模板、可信度、符头框、谱号证据、批次与稳定 ID）。这些元数据来自 [music_model.dart](../lib/ui/features/music/music_model.dart) 新增的 `musicHeadsProvider`（读取原始识别头），因为推导后的音乐音符不再携带这些字段。“调整唱名或音高”仍通过唯一的 `_MusicEditDialog` 修改唱名区间、谱号、调号或实际音高，提交走 `musicModelProvider.apply` → `Editor.music`，成功后刷新 `musicProvider` 并在栏内显示“已更新 N 个音符”。切换页签时若画布已选标注则聚焦其音符；在栏外选择标注、或在阅读器撤销/重做（`historyMove`）后会刷新审阅数据。
+  - 入口统一：识别面板不再提供“音高校对”按钮（仅提示到右侧栏使用，见 `recognition.reviewInRightbar`）；标注栏“校对所选”与符头框点击改为调用 `Reader.openReview`（必要时收起识别面板、展开右栏并切到审阅页签；窗口 < 720 时以 `rightbar.widenHint` SnackBar 提示）；[annotation_bar.dart](../lib/ui/features/editor/annotation_bar.dart) 的 `review` 回调与 `reader.annotations.reviewSelected` 保持不变。
+  - i18n：`rightbar` 命名空间扩至 29 键（新增 `tabNotation`/`tabReview`/`detailsTitle`/`widenHint`）；移除 `music.reviewAction`/`title`/`closeTooltip`、`recognition.headDetailsTitle`；新增 `recognition.reviewInRightbar`。
+  - 测试：`test/rightbar_test.dart` 6 项（空态/往返、简谱快捷修改、折叠与唯一恢复按钮、多尺寸无溢出、音高校对在右栏页签内且无弹窗、标注栏“校对所选”在右栏打开审阅）；`integration_test/rightbar_test.dart` 在真实 Windows Debug 应用中进程内驱动简谱修改、完整编辑、折叠恢复，再切到“音高校对”页签验证无 `Dialog`/`AlertDialog`、内联符头详情、经嵌套编辑对话框改实际音高并持久化，截图到 `artifacts/verification/rightbar/`（`06-review.png`、`07-review-edited.png`）。
 - 界面现代化刷新（2026-12-31 起）：[library.dart](../lib/ui/features/library.dart) 为工作台主视觉（eyebrow 标签、渐变卡片、环境光、键帽快捷键提示、隐私说明）与最近打开卡片列表；[reader.dart](../lib/ui/features/editor/reader.dart) 为顶栏 `_ToolGroup` 工具分组（缩放/适页）、品牌与文件名层级、识别与打开主次按钮、缩略图轨选中态、`_SidePanel` 与底栏状态胶囊；[viewport.dart](../lib/ui/features/editor/viewport.dart) 为纸面增加双层阴影（纸外画布底仍为 `canvas` 渐变）；[duoscore.dart](../lib/app/duoscore.dart) 增加 `_ErrorBanner` 浮动错误提示。新增 `test/ui_refresh_test.dart`（4 项）覆盖首页中英文、最近列表打开与阅读器响应式；真实窗口记录见[界面现代化刷新验收](verification/appearance-i18n.md#ui-refresh-2027)。

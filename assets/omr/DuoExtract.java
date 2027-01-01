@@ -80,6 +80,67 @@ public class DuoExtract extends RunClass {
         }
         return result;
     }
+    // Learn only full-size, engine-confirmed header signs. Scale around
+    // the second/fourth line, masking both the source and target staff lines.
+    static List<Symbol> sampleHeader(java.awt.image.Raster pixels, String kind,
+            java.awt.Rectangle box, double spacing, double middle) {
+        boolean treble = kind.equals("G");
+        double origin = treble ? 1 : -1;
+        var result = new ArrayList<Symbol>();
+        for (double ratio : new double[]{.65, .7, .75, .8, .85, .9, 1}) {
+            int width = (int)Math.round(box.width * UNIT * ratio / spacing);
+            if (width < 8 || width > 32) continue;
+            var ink = new long[width];
+            long area = 0;
+            int count = 0;
+            for (int j = 0; j < 64; j++) {
+                double target = (j - 31.5) / UNIT;
+                double source = origin + (target - origin) / ratio;
+                if (onLine(target) || onLine(source)) continue;
+                int y = (int)(middle + spacing * source);
+                if (y < box.y || y >= box.y + box.height) continue;
+                area |= 1L << j;
+                for (int k = 0; k < width; k++) {
+                    int x = box.x + (int)((k + .5) * box.width / width);
+                    if (pixels.getSample(x, y, 0) < 156) {
+                        ink[k] |= 1L << j;
+                        count++;
+                    }
+                }
+            }
+            if (count > 45) result.add(new Symbol(kind, ink, area, count));
+        }
+        return result;
+    }
+
+    static boolean onLine(double y) {
+        return Math.abs(y) < 2.13 && Math.abs(y - Math.rint(y)) < .125;
+    }
+
+    static void learnHeaders(Sheet sheet, java.awt.image.Raster pixels, List<Symbol> symbols) {
+        var seen = new HashSet<String>();
+        for (var sys : sheet.getSystems()) {
+            for (var inter : sys.getSig().inters(ClefInter.class)) {
+                var staff = inter.getStaff();
+                if (staff == null || staff.getLineCount() != 5) continue;
+                String kind = inter.getShape() == Shape.G_CLEF ? "G"
+                    : inter.getShape() == Shape.F_CLEF ? "F" : null;
+                if (kind == null || seen.contains(kind)) continue;
+                double s = staff.getSpecificInterline();
+                var box = inter.getBounds();
+                if (box.x > staff.getAbscissa(LEFT) + 3 * s || !pixels.getBounds().contains(box)
+                        || box.width < 1.8 * s || box.width > 3.6 * s
+                        || Math.abs(box.height / s - (kind.equals("G") ? 7.2 : 3.5)) > 1) continue;
+                double centre = staff.pitchToOrdinate(inter.getCenter().x, 0);
+                var learned = sampleHeader(pixels, kind, box, s, centre);
+                if (!learned.isEmpty()) {
+                    symbols.addAll(learned);
+                    seen.add(kind);
+                }
+            }
+        }
+    }
+
     static TreeMap<Integer, Match> scan(Staff staff, java.awt.image.Raster pixels, List<Symbol> symbols) {
         if (staff.getLineCount() != 5) return new TreeMap<>();
         return scan(pixels, symbols, staff.getAbscissa(LEFT), staff.getAbscissa(RIGHT),
@@ -129,6 +190,40 @@ public class DuoExtract extends RunClass {
         }
         return events;
     }
+    // A run of ledger notes warrants a finer local search, never a switch
+    // based on pitch alone. Require stronger evidence on this extra pass.
+    static void recheckLedgerRuns(SystemInfo system, java.awt.image.Raster pixels,
+            List<Symbol> symbols, Map<Staff, TreeMap<Integer, Match>> scans) {
+        var ledger = new HashMap<Staff, TreeSet<Integer>>();
+        for (var head : system.getSig().inters(HeadInter.class)) {
+            var st = head.getStaff();
+            if (st == null || st.getLineCount() != 5 || !scans.containsKey(st)) continue;
+            if (Math.abs(st.pitchPositionOf(head.getCenter())) >= 5.75)
+                ledger.computeIfAbsent(st, k -> new TreeSet<>()).add(head.getCenter().x);
+        }
+        for (var row : ledger.entrySet()) {
+            var st = row.getKey();
+            int s = st.getSpecificInterline();
+            var found = scans.get(st);
+            int checked = -1;
+            for (int x : row.getValue()) {
+                if (x <= checked || row.getValue().subSet(x, true, x + 10*s, true).size() < 3) continue;
+                checked = x + 5*s;
+                int start = Math.max(st.getAbscissa(LEFT), x - 12*s);
+                int end = Math.min(st.getAbscissa(RIGHT), x + 2*s);
+                for (double offset : new double[]{-.08*s, .08*s}) {
+                    var local = scan(pixels, symbols, start, end, s,
+                        at -> st.pitchToOrdinate(at, 0) + offset);
+                    for (var match : local.values()) {
+                        if (match.score < .80 || match.x >= x
+                                || !found.subMap(match.x-2*s, match.x+2*s).isEmpty()) continue;
+                        found.put(match.x, match);
+                    }
+                }
+            }
+        }
+    }
+
     public void process() {
         for (SheetStub stub : book.getStubs()) {
             Path out = Path.of(book.getInputPath().toString() + ".tsv");
@@ -137,6 +232,7 @@ public class DuoExtract extends RunClass {
                 w.write("id\tsystem\tstaff\tmeasure\tvoice\tchord\tx\ty\tw\th\tstep\toctave\talter\tshape\tgrade\tline\tspacing\tstem\trhythm\tglyph\tclef\tfifths\taccidental\toctaveShift\tclefId\tkeyId\ttieFrom\tclefX\tvisualClef\tvisualX\tonset\n");
                 var pixels = javax.imageio.ImageIO.read(book.getInputPath().toFile()).getRaster();
                 var symbols = templates();
+                learnHeaders(stub.getSheet(), pixels, symbols);
                 int staffBase = 0;
                 int count = 0;
                 for (var sys : stub.getSheet().getSystems()) {
@@ -153,6 +249,7 @@ public class DuoExtract extends RunClass {
                         if (row != null) row.merge(sign.getCenter().x, sign,
                             (a,b) -> a.getBestGrade() >= b.getBestGrade() ? a : b);
                     }
+                    recheckLedgerRuns(sys, pixels, symbols, scans);
                     // Emit signs independently, including courtesy clefs after the last note.
                     for (var staff : sys.getStaves()) {
                         var boxes = new ArrayList<java.awt.Rectangle>();

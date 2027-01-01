@@ -16,6 +16,7 @@ import 'package:duoscore/domain/page_geometry.dart';
 import 'package:duoscore/ui/features/editor/annotation_model.dart';
 import 'package:duoscore/ui/features/editor/painters/mark_painter.dart';
 import 'package:duoscore/ui/features/editor/reader_model.dart';
+import 'package:duoscore/ui/features/editor/rightbar.dart';
 import 'package:duoscore/ui/features/editor/viewport.dart';
 import 'package:duoscore/ui/features/recognition/recognition_model.dart';
 import 'package:flutter/material.dart';
@@ -291,14 +292,22 @@ void main() {
         );
         await capture();
       }
+      // “Review selected” now opens the right bar's pitch-review tab; the
+      // former modal dialog is gone and notehead details render inline.
       await t.tap(find.text('校对所选'));
       await t.pumpAndSettle();
       await ready(
         () => find.textContaining(issues.last.uid).evaluate().isNotEmpty,
       );
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(RightBar), findsOneWidget);
+      expect(find.text('调整唱名或音高'), findsOneWidget);
+      expect(find.text('符头详情'), findsOneWidget);
       await capture();
-      await t.tap(find.byTooltip('关闭校对'));
+      // Collapse the right bar again so the remaining checks use the wider canvas.
+      await t.tap(find.byTooltip('收起简谱栏'));
       await t.pumpAndSettle();
+      expect(find.byType(RightBar), findsNothing);
       final renders = Map.of(sources[b.source]!.counts);
       for (final (i, issue) in issues.reversed.indexed) {
         final page = await music.open(issue.key);

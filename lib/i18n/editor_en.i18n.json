@@ -37,7 +37,7 @@
     "cancelAdd": "Cancel adding",
     "snap": "Snap",
     "addHint": "Click a missing notehead and enter its actual pitch.",
-    "selectHint": "Drag on empty space to box-select; Ctrl adds to the selection. Hold Space and drag to pan.",
+    "selectHint": "Drag a digit to move it freely; drag on empty space to box-select, Ctrl adds to the selection. Hold Space and drag to pan.",
     "outOfRange": "Value is out of the allowed range",
     "state": {
       "locked": "Locked",

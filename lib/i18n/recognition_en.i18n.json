@@ -65,7 +65,7 @@
   "chooseField": "Choose $label",
   "saveSettings": "Save settings",
   "saveFailed": "Save failed: $error",
-  "headDetailsTitle": "Page $page  ·  Notehead details",
+  "reviewInRightbar": "Review and adjust pitches in the right bar's Pitch review tab. With this panel open or F8 pressed, click a notehead box to jump straight to that note.",
   "descLine1": "$pitch   ·   $template   ·   Confidence $grade",
   "descSystem": "System $system   Staff $staff   Measure $measure",
   "descVoicing": "Chord $chord   Voice $voice",

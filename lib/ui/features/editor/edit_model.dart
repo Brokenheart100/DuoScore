@@ -54,7 +54,14 @@ final warningsProvider = FutureProvider.autoDispose.family((
 typedef Submit = Future<void> Function(Future<void> Function() action);
 
 class EditModel extends AnnotationModel {
-  bool editing = false, adding = false, snap = true;
+  /// Full editing mode (drag, box-select, keyboard). Marks can also be
+  /// dragged freely while simply reading; see [begin].
+  bool editing = false, adding = false;
+
+  /// Magnetic snapping to nearby noteheads/marks. Off by default so a
+  /// dragged digit follows the pointer freely; it can still be enabled
+  /// from the edit panel when precise alignment is wanted.
+  bool snap = false;
   Set<String> multi = {};
   Pt? start, delta;
   Bounds? box;
@@ -119,10 +126,18 @@ class EditModel extends AnnotationModel {
     selectSet(set);
   }
 
-  void begin(Pt p, List<Mark> visible) {
-    if (!editing || panning || hidden) return;
+  /// Starts a pointer drag on the canvas.
+  ///
+  /// In full [editing] mode a drag that misses every mark starts a box
+  /// selection ([box] is true). Outside editing mode only a mark itself
+  /// starts a drag ([box] is passed as false by the reader); dragging empty
+  /// canvas leaves [start] null so the page pans as usual. Any visible mark
+  /// can be moved this way without entering full editing mode.
+  void begin(Pt p, List<Mark> visible, {bool box = true}) {
+    if (panning || hidden) return;
     final hit = hitTestMarks(visible, p);
-    boxing = hit == null;
+    if (!editing && hit == null) return;
+    boxing = box && hit == null;
     start = p;
     if (hit != null && !selection.contains(hit.id)) click(hit.id);
   }
@@ -133,7 +148,10 @@ class EditModel extends AnnotationModel {
       box = Bounds.fromPoints(start!, p);
     } else {
       final rows = chosen(visible).where((m) => !m.locked).toList();
-      delta = snap
+      // Locked marks stay fixed: consume the drag without moving anything.
+      delta = rows.isEmpty
+          ? null
+          : snap
           ? snappedDelta(visible, rows, p - start!, 4 / zoom)
           : p - start!;
     }

@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../domain/page_geometry.dart';
 import '../../../domain/recognition.dart';
-import '../../../i18n/translations.g.dart';
-import '../music/music_review.dart';
 import 'recognition_model.dart';
 
 class HeadsOverlay extends ConsumerWidget {
@@ -14,16 +12,21 @@ class HeadsOverlay extends ConsumerWidget {
     required this.id,
     required this.page,
     required this.view,
+    required this.onInspect,
     required this.child,
   });
   final bool enabled;
   final String id;
   final int page;
   final PlaneTransform view;
+
+  /// Called with the uid of the first notehead whose box contains a click.
+  /// The reader shows that note in the right bar's pitch-review tab, which
+  /// replaced the former notehead-details dialog.
+  final ValueChanged<String> onInspect;
   final Widget Function(ValueChanged<Offset> inspect) child;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t;
     final active = !enabled
         ? null
         : ref
@@ -47,43 +50,7 @@ class HeadsOverlay extends ConsumerWidget {
           )
           .toList();
       if (targets.isEmpty) return;
-      showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(t.recognition.headDetailsTitle(page: page)),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final n in targets)
-                  SelectableText(
-                    _description(n, t),
-                    style: const TextStyle(height: 1.7),
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            if (active != null)
-              FilledButton.tonal(
-                onPressed: () {
-                  Navigator.pop(dialogContext);
-                  reviewMusic(context, (
-                    workspace: id,
-                    page: page,
-                    job: active,
-                  ), focus: targets.first['uid']);
-                },
-                child: Text(t.music.reviewAction),
-              ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(t.common.close),
-            ),
-          ],
-        ),
-      );
+      if (targets.first['uid'] case final uid?) onInspect(uid.toString());
     }
 
     return Stack(
@@ -96,38 +63,6 @@ class HeadsOverlay extends ConsumerWidget {
       ],
     );
   }
-}
-
-String _description(Json n, Translations t) {
-  String value(String key) =>
-      n[key] == null || n[key] == '' ? t.common.unknown : n[key].toString();
-  final box = (n["box"] as List).map((e) => e.toStringAsFixed(2)).join(", ");
-  return [
-    t.recognition.descLine1(
-      pitch: value("pitch"),
-      template: value("template"),
-      grade: value("grade"),
-    ),
-    t.recognition.descSystem(
-      system: value("system"),
-      staff: value("staff"),
-      measure: value("measure"),
-    ),
-    t.recognition.descVoicing(chord: value("chord"), voice: value("voice")),
-    if (n['visualX'] != null || n['pdfClefX'] != null)
-      t.recognition.descClefs(
-        visualClef: value("visualClef"),
-        pdfClef: value("pdfClef"),
-      ),
-    t.recognition.descEngineClef(clef: value("clef"), fifths: value("fifths")),
-    t.recognition.descAccidental(
-      accidental: value("accidental"),
-      octaveShift: value("octaveShift"),
-    ),
-    t.recognition.descBox(box: box),
-    'ID  ${n["uid"]}',
-    '${t.recognition.descBatch(id: n["id"], batch: n["batch"])}\n',
-  ].join('\n');
 }
 
 Rect _rect(Json n) {

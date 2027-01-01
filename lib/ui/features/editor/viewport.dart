@@ -113,6 +113,7 @@ class PageViewport extends StatelessWidget {
     this.dragUpdate,
     this.dragEnd,
     this.dragCancel,
+    this.cursor,
   });
   final ViewportController controller;
   final RasterSource source;
@@ -121,6 +122,10 @@ class PageViewport extends StatelessWidget {
   final ValueChanged<Offset>? inspect, dragStart;
   final ValueChanged<DragUpdateDetails>? dragUpdate;
   final VoidCallback? dragEnd, dragCancel;
+
+  /// Pointer cursor over the page. Defaults to grab when dragging is
+  /// disabled and precise while marks are being edited.
+  final MouseCursor? cursor;
 
   @override
   Widget build(BuildContext context) {
@@ -161,9 +166,11 @@ class PageViewport extends StatelessWidget {
             if (c.debug) c.select(Pt(e.localPosition.dx, e.localPosition.dy));
           },
           child: MouseRegion(
-            cursor: dragStart == null
-                ? SystemMouseCursors.grab
-                : SystemMouseCursors.precise,
+            cursor:
+                cursor ??
+                (dragStart == null
+                    ? SystemMouseCursors.grab
+                    : SystemMouseCursors.precise),
             child: Stack(
               clipBehavior: Clip.hardEdge,
               children: [

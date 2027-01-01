@@ -5,6 +5,7 @@ import '../../app/providers.dart';
 import '../../i18n/translations.g.dart';
 import '../style.dart';
 import 'editor/reader_model.dart';
+
 class LibraryScreen extends ConsumerWidget {
   const LibraryScreen({super.key, required this.onOpen});
   final VoidCallback onOpen;
@@ -125,11 +126,14 @@ class LibraryScreen extends ConsumerWidget {
                                 color: p.muted.withValues(alpha: .85),
                               ),
                               const SizedBox(width: 6),
-                              Text(
-                                t.library.privacyNote,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: p.muted.withValues(alpha: .9),
+                              Flexible(
+                                child: Text(
+                                  t.library.privacyNote,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: p.muted.withValues(alpha: .9),
+                                  ),
                                 ),
                               ),
                             ],

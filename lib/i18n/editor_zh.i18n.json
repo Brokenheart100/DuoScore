@@ -37,7 +37,7 @@
     "cancelAdd": "取消补漏",
     "snap": "吸附",
     "addHint": "点击遗漏的符头并输入实际音高。",
-    "selectHint": "拖动空白处框选，Ctrl 加选。按住空格拖动平移。",
+    "selectHint": "拖动简谱可自由移动；拖动空白处框选，Ctrl 加选。按住空格拖动平移。",
     "outOfRange": "数值超出可用范围",
     "state": {
       "locked": "已锁定",

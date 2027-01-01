@@ -140,12 +140,19 @@ class _DuoScoreState extends ConsumerState<DuoScore> {
           final windowWidth = MediaQuery.sizeOf(context).width;
           // Narrow windows force the icon-only rail; only windows wide
           // enough for the expanded rail plus content can toggle it.
-          final forceCollapsed = windowWidth < 760;
+          // The rail is 224 wide expanded and 72 collapsed; below 960 there is
+          // not enough room for the expanded rail plus a usable reader.
+          final forceCollapsed = windowWidth < 960;
           final barCollapsedNow = forceCollapsed || barCollapsed;
-          final canToggle = !forceCollapsed && windowWidth >= 900;
-          final barWidth = barCollapsedNow
-              ? AppLeftBar.collapsedWidth
-              : AppLeftBar.expandedWidth;
+          final canToggle = !forceCollapsed;
+          // Below 320 logical pixels there is no room for a rail beside the
+          // content (and both screens show their resize hint), so hide it.
+          final showBar = windowWidth >= AppLeftBar.minWindowWidth;
+          final barWidth = showBar
+              ? (barCollapsedNow
+                    ? AppLeftBar.collapsedWidth
+                    : AppLeftBar.expandedWidth)
+              : 0.0;
           return MaterialApp(
             navigatorKey: navigator,
             title: 'DuoScore',
@@ -176,17 +183,18 @@ class _DuoScoreState extends ConsumerState<DuoScore> {
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                AppLeftBar(
-                                  collapsed: barCollapsedNow,
-                                  onToggle: canToggle
-                                      ? () => setState(
-                                          () => barCollapsed = !barCollapsed,
-                                        )
-                                      : null,
-                                  onHome: vm.home,
-                                  onOpen: pick,
-                                  currentName: score?.name,
-                                ),
+                                if (showBar)
+                                  AppLeftBar(
+                                    collapsed: barCollapsedNow,
+                                    onToggle: canToggle
+                                        ? () => setState(
+                                            () => barCollapsed = !barCollapsed,
+                                          )
+                                        : null,
+                                    onHome: vm.home,
+                                    onOpen: pick,
+                                    currentName: score?.name,
+                                  ),
                                 Expanded(
                                   child: AnimatedSwitcher(
                                     duration: const Duration(milliseconds: 240),
@@ -206,7 +214,6 @@ class _DuoScoreState extends ConsumerState<DuoScore> {
                                             key: ValueKey(score.id),
                                             score: score,
                                             onOpen: pick,
-                                            onHome: vm.home,
                                           ),
                                   ),
                                 ),

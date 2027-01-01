@@ -139,6 +139,7 @@ Candidate parseNotes(
     }
     if (lines.last != 'END\t${notes.length}') throw invalid;
     if (notes.isEmpty) throw const RecognitionFailure('empty', '未检出符头');
+    _outlineEvidence(notes, meta, scale, clefBoxes);
     return (notes: notes, effective: first.first, hit: hit);
   } on RecognitionFailure {
     rethrow;
@@ -172,4 +173,85 @@ void _clefEvidence(Json n, Json meta, double scale) {
   if (matches.any((c) => closest[1] - c[1] < s && c[0] != closest[0])) return;
   n['pdfClef'] = closest[0];
   n['pdfClefX'] = closest[1];
+}
+
+// PDF paths carry no glyph names. Only a full-size sign that the engine
+// located at the same position can name an entire group of similar paths.
+void _outlineEvidence(
+  List<Json> notes,
+  Json meta,
+  double scale,
+  List<List<double>>? boxes,
+) {
+  if (meta['rotation'] != 0 || meta['outlineGroups'] == null) return;
+  final rows = <(int, int), List<Json>>{};
+  for (final n in notes) {
+    if (n['staff'] == null || n['line'] == null || (n['spacing'] ?? 0) <= 0) {
+      continue;
+    }
+    (rows[(n['system'] as int, n['staff'] as int)] ??= []).add(n);
+  }
+  for (final row in rows.values) {
+    row.sort((a, b) => (a['x'] as num).compareTo(b['x']));
+  }
+  double middle(Json n) => n['y'] - n['line'] * n['spacing'] / (2 * scale);
+  for (final group in meta['outlineGroups'] as List) {
+    final paths = [
+      for (final path in group) [for (final num v in path) v.toDouble()],
+    ];
+    final kinds = <String>{};
+    for (final row in rows.values) {
+      final first = row.first;
+      final x = first['clefX'];
+      final kind = first['clef'];
+      if (x == null || (kind != 'G_CLEF' && kind != 'F_CLEF')) continue;
+      final double s = first['spacing'] / scale;
+      final treble = kind == 'G_CLEF';
+      if (paths.any(
+        (p) =>
+            (p[0] - x).abs() <= .55 * s &&
+            (p[1] + p[3] / 2 - middle(first)).abs() < .85 * s &&
+            (p[3] / s - (treble ? 7.3 : 3.5)).abs() < 1,
+      )) {
+        kinds.add(treble ? 'G' : 'F');
+      }
+    }
+    if (kinds.length != 1) continue;
+    final kind = kinds.single;
+    for (final p in paths) {
+      final [x, y, w, h] = p;
+      // Use the closest head's staff geometry, including for courtesy
+      // signs to the right of the last head. Reject ambiguous staves.
+      final matches = <List<Json>>[];
+      for (final row in rows.values) {
+        final local = row.reduce(
+          (a, b) => (a['x'] - x).abs() < (b['x'] - x).abs() ? a : b,
+        );
+        final double s = local['spacing'] / scale;
+        final size = h / s / (kind == 'G' ? 7.3 : 3.5);
+        if (size >= .57 &&
+            size <= 1.17 &&
+            (y + h / 2 - middle(local)).abs() < .85 * s) {
+          matches.add(row);
+        }
+      }
+      if (matches.length != 1) continue;
+      if (boxes != null &&
+          !boxes.any(
+            (b) =>
+                x < b[0] + b[2] &&
+                x + w > b[0] &&
+                y < b[1] + b[3] &&
+                y + h > b[1],
+          )) {
+        boxes.add(p);
+      }
+      for (final n in matches.single) {
+        if (n['x'] < x || (n['pdfClefX'] ?? -1) >= x) continue;
+        n['pdfClef'] = kind;
+        n['pdfClefX'] = x;
+        n['pdfClefSource'] = 'outline';
+      }
+    }
+  }
 }

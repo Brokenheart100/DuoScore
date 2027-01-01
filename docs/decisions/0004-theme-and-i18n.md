@@ -38,9 +38,13 @@
 - 阅读器（`reader.dart`）顶栏按缩放、适页/调试、编辑/工程、日志/设置、识别、打开分组；底栏改为翻页胶囊、缩放徽标、提示与保存状态胶囊；缩略图轨带选中态背景、纸面阴影与页码胶囊；编辑/识别侧栏增加 `_SidePanel` 描边与投影。`_Revision` 增加图标与胶囊样式，`AnnotationBar` 仍在 44px 高、带底边线的容器中。
 - 应用根（`duoscore.dart`）增加 `_ErrorBanner` 圆角浮动错误提示；`viewport.dart` 为纸面增加双层阴影（纸外仍为 `canvas` 渐变）。
 - 新增 `test/ui_refresh_test.dart`：首页中英文新文案、键帽与空状态；最近打开卡片列表可点击打开工作区；阅读器工具提示与翻页、`buildAppTheme` 亮度/扩展及 1280×720 至 200×100 响应式无异常。`test/appearance_i18n_test.dart` 扩展了新增色板字段、输入框/Chip/SnackBar/Tooltip/Progress 主题断言。
+- 阅读器控件去重（2027-01-01 追加）：用户反馈“怎么有 2 个折叠按钮？”后，阅读器顶栏移除返回首页箭头与缩略图开关，`Reader` 不再接收 `onHome`；缩略图轨的开关移到轨标题行右侧（`view_carousel_outlined`），收起后底栏在空间允许时显示唯一的恢复按钮；左侧栏仍是唯一的折叠/展开箭头。`test/leftbar_test.dart` 增加单控件断言，真实窗口截图见[验收记录](../verification/appearance-i18n.md#leftbar-2027)。
+- 左侧导航栏（2027-01-01）：新增应用级 `AppLeftBar`（[leftbar.dart](../lib/ui/features/leftbar.dart)），在 `DuoScore` 的 `Scaffold.body` 中与首页/阅读器并列，展开 224 / 折叠 72，包含品牌、导航、当前乐谱、日志与外观入口；首页与阅读器移除重复的顶栏品牌/日志/设置按钮。窗口 < 960 强制折叠，< 320 隐藏。新增 `leftbar` 翻译命名空间与 `test/leftbar_test.dart` 4 项测试，详见[验收记录](../verification/appearance-i18n.md#leftbar-2027)。
 - 回归修复（2027-01-01）：刷新时 `_SidePanel` 包装器遗漏了宽度约束，导致点击“识别乐谱”后识别面板以无界宽度布局并抛出 `RenderFlex … unbounded width constraints`。现已为 `_SidePanel` 增加 `width` 参数并在编辑/识别面板传入 `panel`；新增 `test/recognition_panel_test.dart` 使用真实内存工作区数据库与识别队列验证面板展开、收起及多尺寸无异常，并在真实 Release 窗口中复测打开面板、开始识别至任务完成（见[验收记录](../verification/appearance-i18n.md#ui-refresh-2027)）。
 
 已知边界：最近打开日期仍为 ISO 风格截断显示；首页窄于 700px 时隐藏右侧装饰插画与底部隐私说明，全部功能入口保留；阅读器窄于 1080px 时品牌只保留图标、窄于 900px 时识别/打开改为图标按钮、窄于 520px 时隐藏日志与设置入口（回首页可打开）；真实窗口验证见[外观与语言验收记录](../verification/appearance-i18n.md#ui-refresh-2027)。
+
+- 简谱修改栏 rightbar（2027-01-01；同日合并音高校对与符头详情）：新增常驻右侧 `RightBar`（`RightBarMode.notation` / `RightBarMode.review` 两页签），简谱页签聚焦可见简谱与音高八度的快捷修改；音高校对页签合并了原 `music_review.dart` 的整页音高校对弹窗与 `heads_overlay.dart` 的符头详情弹窗——栏内显示本页符头列表、所选音符的识别值/依据与内联符头元数据，并通过“调整唱名或音高”对话框修改唱名、谱号、调号或实际音高（原“音高校对”“符头详情”两个模态弹窗已移除，`music_review.dart` 删除）。识别面板不再提供音高校对按钮，仅提示到右栏使用；标注栏“校对所选”和符头框点击统一调用 `Reader.openReview`，窗口 < 720 时用 SnackBar 提示加宽。与完整 `EditPanel` 互斥（通过“更多编辑…”进入/退出）；简谱页签在窄于 960 自动隐藏，显式打开的音高校对页签在 ≥ 720 仍可见；顶栏/栏头只有一个折叠或恢复入口。`rightbar` i18n 命名空间扩至 29 键（zh/en），新增 `recognition.reviewInRightbar`，移除 `music.reviewAction`/`title`/`closeTooltip` 与 `recognition.headDetailsTitle`；`test/rightbar_test.dart` 6 项与 `integration_test/rightbar_test.dart` 覆盖真实 Windows 应用流程，详见[验收记录](../verification/appearance-i18n.md#rightbar-review-2027)。
 
 ## 后果与限制
 

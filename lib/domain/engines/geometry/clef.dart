@@ -87,13 +87,26 @@ class ClefTimeline {
         legacyChange ||
         kind != _kind ||
         x != null && (_x == null || x > _x! + tolerance);
+    // Two independent measurements of the same page sign can disagree
+    // with the engine for a whole passage. Flag the switch once, keeping
+    // per-note evidence and pitch correction throughout the passage.
+    final confirmedRun =
+        d['pdfClefSource'] == 'outline' &&
+        kind != null &&
+        kind == d['pdfClef'] &&
+        kind == d['visualClef'] &&
+        d['visualX'] is num &&
+        d['pdfClefX'] is num &&
+        (d['visualX'] - d['pdfClefX']).abs() <= tolerance;
     _kind = kind;
     _x = x;
     return (
       clef: kind,
       changed: changed,
       corrected: kind != null && kind != engine,
-      conflict: conflict || kind != engine && engine != null,
+      conflict:
+          (changed || !confirmedRun) &&
+          (conflict || kind != engine && engine != null),
       positioned: x != null,
     );
   }

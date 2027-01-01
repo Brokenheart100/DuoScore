@@ -12,8 +12,10 @@ import 'package:duoscore/data/services/pdf_service.dart';
 import 'package:duoscore/domain/page_geometry.dart';
 import 'package:duoscore/ui/features/editor/annotation_model.dart';
 import 'package:duoscore/ui/features/editor/reader_model.dart';
+import 'package:duoscore/ui/features/editor/rightbar.dart';
 import 'package:duoscore/ui/features/editor/viewport.dart';
 import 'package:duoscore/ui/features/recognition/recognition_model.dart';
+import 'package:duoscore/ui/features/recognition/recognition_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -107,8 +109,15 @@ void main() {
       expect(c.mode, FitMode.manual);
       expect(queue.current, isNotNull);
       await capture('reading');
-      await t.tap(find.text('识别中'));
+      // The top-bar progress label now carries the percentage (e.g. 识别中 40%).
+      await t.tap(find.textContaining('识别中'));
       await t.pump(const Duration(milliseconds: 300));
+      // The reopened panel shows the overall percentage as its primary readout.
+      expect(find.byKey(const Key('recognition-percent')), findsOneWidget);
+      final percent = t
+          .widget<Text>(find.byKey(const Key('recognition-percent')))
+          .data!;
+      expect(RegExp(r'^\d{1,3}%$').hasMatch(percent), isTrue, reason: percent);
       await t.sendKeyEvent(LogicalKeyboardKey.home);
       await t.pump(const Duration(milliseconds: 300));
       await capture('progress');
@@ -145,16 +154,17 @@ void main() {
       final pos = t.getCenter(find.byType(PageViewport));
       await t.tapAt(pos);
       await t.pumpAndSettle();
+      // Tapping a notehead box with the overlay active no longer opens a
+      // modal details dialog: the right bar switches to its pitch-review tab
+      // and shows the notehead details inline, focused on that note.
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(RightBar), findsOneWidget);
+      expect(find.byType(RecognitionPanel), findsNothing);
       await capture('details');
       expect(find.textContaining(note['uid']), findsOneWidget);
+      expect(find.text('符头详情'), findsOneWidget);
+      expect(find.textContaining('Bravura'), findsWidgets);
       final calls = launches;
-      await t.tap(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.text('音高校对'),
-        ),
-      );
-      await t.pumpAndSettle();
       for (int i = 0; i < 40 && find.text('调整唱名或音高').evaluate().isEmpty; i++) {
         await t.pump(const Duration(milliseconds: 100));
       }
@@ -188,14 +198,18 @@ void main() {
         'P3 changed naming to G4, Audiveris calls $calls -> $launches',
       );
       await capture('custom');
-      await t.tap(find.byTooltip('关闭校对'));
+      // Collapse the right bar, then restore it from the single top-bar
+      // button: the review tab stays active and shows the persisted edit.
+      await t.tap(find.byTooltip('收起简谱栏'));
       await t.pumpAndSettle();
-      await t.tap(find.text('音高校对'));
+      expect(find.byType(RightBar), findsNothing);
+      await t.tap(find.byTooltip('展开简谱栏'));
       await t.pumpAndSettle();
       for (int i = 0; i < 40 && find.text('调整唱名或音高').evaluate().isEmpty; i++) {
         await t.pump(const Duration(milliseconds: 100));
       }
       expect(find.text('调整唱名或音高'), findsOneWidget);
+      expect(find.textContaining('1 = G4'), findsOneWidget);
       expect(launches, calls);
       debugPrint('symbol ${note["uid"]} at ${note["x"]} ${note["y"]}');
       await t.pumpWidget(const SizedBox.shrink());

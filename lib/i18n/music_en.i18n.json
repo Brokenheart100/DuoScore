@@ -1,7 +1,4 @@
 {
-  "reviewAction": "Pitch review",
-  "title": "Pitch review   ·   Page $page",
-  "closeTooltip": "Close review",
   "loadFailed": "Load failed · $error",
   "noteCount": "$count noteheads",
   "issuesOnly": "Issues only · $count",

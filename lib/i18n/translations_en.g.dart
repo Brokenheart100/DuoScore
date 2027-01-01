@@ -48,6 +48,7 @@ class TranslationsEn with BaseTranslations<AppLocale, Translations> implements T
 	@override late final _Translations$project$en project = _Translations$project$en._(_root);
 	@override late final _Translations$reader$en reader = _Translations$reader$en._(_root);
 	@override late final _Translations$recognition$en recognition = _Translations$recognition$en._(_root);
+	@override late final _Translations$rightbar$en rightbar = _Translations$rightbar$en._(_root);
 	@override late final _Translations$settings$en settings = _Translations$settings$en._(_root);
 }
 
@@ -121,6 +122,7 @@ class _Translations$leftbar$en implements Translations$leftbar$zh {
 	@override String get current => 'Current score';
 	@override String get collapse => 'Collapse sidebar';
 	@override String get expand => 'Expand sidebar';
+	@override String get appearance => 'Appearance';
 }
 
 // Path: library
@@ -162,9 +164,6 @@ class _Translations$music$en implements Translations$music$zh {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
-	@override String get reviewAction => 'Pitch review';
-	@override String title({required Object page}) => 'Pitch review   ·   Page ${page}';
-	@override String get closeTooltip => 'Close review';
 	@override String loadFailed({required Object error}) => 'Load failed · ${error}';
 	@override String noteCount({required Object count}) => '${count} noteheads';
 	@override String issuesOnly({required Object count}) => 'Issues only · ${count}';
@@ -259,6 +258,7 @@ class _Translations$reader$en implements Translations$reader$zh {
 	@override String get editAnnotations => 'Edit annotations';
 	@override String get recognize => 'Recognize score';
 	@override String get recognizing => 'Recognizing…';
+	@override String recognizingPercent({required Object percent}) => 'Recognizing ${percent}%';
 	@override String get openFile => 'Open PDF or project';
 	@override String notSaved({required Object e}) => 'Not saved · ${e}';
 	@override String paletteFailed({required Object e}) => 'Failed to save colors · ${e}';
@@ -268,7 +268,7 @@ class _Translations$reader$en implements Translations$reader$zh {
 	@override String get nextPage => 'Next page';
 	@override String get locatorHint => 'Locator mode · Click to inspect coordinates';
 	@override String locatorPoint({required Object x, required Object y}) => '${x}, ${y} pt';
-	@override String get navigationHint => 'Ctrl + scroll to zoom    ·    Drag to pan    ·    ← → to turn pages';
+	@override String get navigationHint => 'Ctrl + scroll to zoom    ·    Drag a digit to move it    ·    Drag empty space to pan    ·    ← → to turn pages';
 	@override String revisionTooltip({required Object id, required Object rev}) => 'Workspace ${id} · Revision ${rev}';
 	@override String get archived => 'Saved to project file';
 	@override String get unarchived => 'Saved locally · Not archived';
@@ -352,7 +352,7 @@ class _Translations$recognition$en implements Translations$recognition$zh {
 	@override String chooseField({required Object label}) => 'Choose ${label}';
 	@override String get saveSettings => 'Save settings';
 	@override String saveFailed({required Object error}) => 'Save failed: ${error}';
-	@override String headDetailsTitle({required Object page}) => 'Page ${page}  ·  Notehead details';
+	@override String get reviewInRightbar => 'Review and adjust pitches in the right bar\'s Pitch review tab. With this panel open or F8 pressed, click a notehead box to jump straight to that note.';
 	@override String descLine1({required Object pitch, required Object template, required Object grade}) => '${pitch}   ·   ${template}   ·   Confidence ${grade}';
 	@override String descSystem({required Object system, required Object staff, required Object measure}) => 'System ${system}   Staff ${staff}   Measure ${measure}';
 	@override String descVoicing({required Object chord, required Object voice}) => 'Chord ${chord}   Voice ${voice}';
@@ -362,6 +362,44 @@ class _Translations$recognition$en implements Translations$recognition$zh {
 	@override String descBox({required Object box}) => 'Notehead box ${box} pt';
 	@override String descBatch({required Object id, required Object batch}) => 'Audiveris #${id}   Batch ${batch}';
 	@override late final _Translations$recognition$status$en status = _Translations$recognition$status$en._(_root);
+}
+
+// Path: rightbar
+class _Translations$rightbar$en implements Translations$rightbar$zh {
+	_Translations$rightbar$en._(this._root);
+
+	final TranslationsEn _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => 'Numbered notation';
+	@override String get tabNotation => 'Notation';
+	@override String get tabReview => 'Pitch review';
+	@override String get detailsTitle => 'Notehead details';
+	@override String get widenHint => 'Widen the window first to open pitch review.';
+	@override String get collapse => 'Collapse notation panel';
+	@override String get show => 'Show notation panel';
+	@override String get more => 'More editing…';
+	@override String get number => 'Number';
+	@override String get alter => 'Accidental';
+	@override String get dots => 'Octave dots';
+	@override String get flat => 'Flat';
+	@override String get natural => 'Natural';
+	@override String get sharp => 'Sharp';
+	@override String get dotAdd => 'Add octave dot';
+	@override String get dotRemove => 'Remove octave dot';
+	@override String get dotNone => 'No dots';
+	@override String get restore => 'Restore solfège';
+	@override String get locked => 'Locked';
+	@override String get lockedHint => 'Unlock to edit the notation';
+	@override String get emptyTitle => 'No annotation selected';
+	@override String get emptyHint => 'Drag a digit to move it anywhere, or click a number or notehead to edit it here.';
+	@override String selected({required Object count}) => '${count} selected';
+	@override String get pitch => 'Actual pitch';
+	@override String staff({required Object staff}) => 'Staff ${staff}';
+	@override String bar({required Object bar}) => 'Bar ${bar}';
+	@override String get unlock => 'Unlock';
+	@override String get dotAddShort => 'Add';
+	@override String get dotRemoveShort => 'Remove';
 }
 
 // Path: settings
@@ -514,7 +552,7 @@ class _Translations$editor$panel$en implements Translations$editor$panel$zh {
 	@override String get cancelAdd => 'Cancel adding';
 	@override String get snap => 'Snap';
 	@override String get addHint => 'Click a missing notehead and enter its actual pitch.';
-	@override String get selectHint => 'Drag on empty space to box-select; Ctrl adds to the selection. Hold Space and drag to pan.';
+	@override String get selectHint => 'Drag a digit to move it freely; drag on empty space to box-select, Ctrl adds to the selection. Hold Space and drag to pan.';
 	@override String get outOfRange => 'Value is out of the allowed range';
 	@override late final _Translations$editor$panel$state$en state = _Translations$editor$panel$state$en._(_root);
 	@override String status({required Object page, required Object state}) => 'Page ${page} · ${state}';
@@ -852,7 +890,7 @@ extension on TranslationsEn {
 			'editor.panel.cancelAdd' => 'Cancel adding',
 			'editor.panel.snap' => 'Snap',
 			'editor.panel.addHint' => 'Click a missing notehead and enter its actual pitch.',
-			'editor.panel.selectHint' => 'Drag on empty space to box-select; Ctrl adds to the selection. Hold Space and drag to pan.',
+			'editor.panel.selectHint' => 'Drag a digit to move it freely; drag on empty space to box-select, Ctrl adds to the selection. Hold Space and drag to pan.',
 			'editor.panel.outOfRange' => 'Value is out of the allowed range',
 			'editor.panel.state.locked' => 'Locked',
 			'editor.panel.state.manual' => 'Manually positioned',
@@ -950,6 +988,7 @@ extension on TranslationsEn {
 			'leftbar.current' => 'Current score',
 			'leftbar.collapse' => 'Collapse sidebar',
 			'leftbar.expand' => 'Expand sidebar',
+			'leftbar.appearance' => 'Appearance',
 			'library.heroTitle' => 'Open a score',
 			'library.heroBody' => 'Supports PDF, .duoscore projects, and .bak backups. Changes are saved locally as you work.',
 			'library.importing' => 'Importing…',
@@ -964,9 +1003,6 @@ extension on TranslationsEn {
 			'library.privacyNote' => 'Scores and edits stay on this device · Works offline',
 			'logs.title' => 'DuoScore Logs',
 			'logs.short' => 'Logs',
-			'music.reviewAction' => 'Pitch review',
-			'music.title' => ({required Object page}) => 'Pitch review   ·   Page ${page}',
-			'music.closeTooltip' => 'Close review',
 			'music.loadFailed' => ({required Object error}) => 'Load failed · ${error}',
 			'music.noteCount' => ({required Object count}) => '${count} noteheads',
 			'music.issuesOnly' => ({required Object count}) => 'Issues only · ${count}',
@@ -1043,6 +1079,7 @@ extension on TranslationsEn {
 			'reader.editAnnotations' => 'Edit annotations',
 			'reader.recognize' => 'Recognize score',
 			'reader.recognizing' => 'Recognizing…',
+			'reader.recognizingPercent' => ({required Object percent}) => 'Recognizing ${percent}%',
 			'reader.openFile' => 'Open PDF or project',
 			'reader.notSaved' => ({required Object e}) => 'Not saved · ${e}',
 			'reader.paletteFailed' => ({required Object e}) => 'Failed to save colors · ${e}',
@@ -1052,7 +1089,7 @@ extension on TranslationsEn {
 			'reader.nextPage' => 'Next page',
 			'reader.locatorHint' => 'Locator mode · Click to inspect coordinates',
 			'reader.locatorPoint' => ({required Object x, required Object y}) => '${x}, ${y} pt',
-			'reader.navigationHint' => 'Ctrl + scroll to zoom    ·    Drag to pan    ·    ← → to turn pages',
+			'reader.navigationHint' => 'Ctrl + scroll to zoom    ·    Drag a digit to move it    ·    Drag empty space to pan    ·    ← → to turn pages',
 			'reader.revisionTooltip' => ({required Object id, required Object rev}) => 'Workspace ${id} · Revision ${rev}',
 			'reader.archived' => 'Saved to project file',
 			'reader.unarchived' => 'Saved locally · Not archived',
@@ -1158,7 +1195,7 @@ extension on TranslationsEn {
 			'recognition.chooseField' => ({required Object label}) => 'Choose ${label}',
 			'recognition.saveSettings' => 'Save settings',
 			'recognition.saveFailed' => ({required Object error}) => 'Save failed: ${error}',
-			'recognition.headDetailsTitle' => ({required Object page}) => 'Page ${page}  ·  Notehead details',
+			'recognition.reviewInRightbar' => 'Review and adjust pitches in the right bar\'s Pitch review tab. With this panel open or F8 pressed, click a notehead box to jump straight to that note.',
 			'recognition.descLine1' => ({required Object pitch, required Object template, required Object grade}) => '${pitch}   ·   ${template}   ·   Confidence ${grade}',
 			'recognition.descSystem' => ({required Object system, required Object staff, required Object measure}) => 'System ${system}   Staff ${staff}   Measure ${measure}',
 			'recognition.descVoicing' => ({required Object chord, required Object voice}) => 'Chord ${chord}   Voice ${voice}',
@@ -1175,6 +1212,35 @@ extension on TranslationsEn {
 			'recognition.status.failed' => 'Failed',
 			'recognition.status.interrupted' => 'Interrupted',
 			'recognition.status.cancelled' => 'Cancelled',
+			'rightbar.title' => 'Numbered notation',
+			'rightbar.tabNotation' => 'Notation',
+			'rightbar.tabReview' => 'Pitch review',
+			'rightbar.detailsTitle' => 'Notehead details',
+			'rightbar.widenHint' => 'Widen the window first to open pitch review.',
+			'rightbar.collapse' => 'Collapse notation panel',
+			'rightbar.show' => 'Show notation panel',
+			'rightbar.more' => 'More editing…',
+			'rightbar.number' => 'Number',
+			'rightbar.alter' => 'Accidental',
+			'rightbar.dots' => 'Octave dots',
+			'rightbar.flat' => 'Flat',
+			'rightbar.natural' => 'Natural',
+			'rightbar.sharp' => 'Sharp',
+			'rightbar.dotAdd' => 'Add octave dot',
+			'rightbar.dotRemove' => 'Remove octave dot',
+			'rightbar.dotNone' => 'No dots',
+			'rightbar.restore' => 'Restore solfège',
+			'rightbar.locked' => 'Locked',
+			'rightbar.lockedHint' => 'Unlock to edit the notation',
+			'rightbar.emptyTitle' => 'No annotation selected',
+			'rightbar.emptyHint' => 'Drag a digit to move it anywhere, or click a number or notehead to edit it here.',
+			'rightbar.selected' => ({required Object count}) => '${count} selected',
+			'rightbar.pitch' => 'Actual pitch',
+			'rightbar.staff' => ({required Object staff}) => 'Staff ${staff}',
+			'rightbar.bar' => ({required Object bar}) => 'Bar ${bar}',
+			'rightbar.unlock' => 'Unlock',
+			'rightbar.dotAddShort' => 'Add',
+			'rightbar.dotRemoveShort' => 'Remove',
 			'settings.title' => 'Appearance & Language',
 			'settings.subtitle' => 'Changes apply immediately and are saved on this device.',
 			'settings.theme' => 'Theme',

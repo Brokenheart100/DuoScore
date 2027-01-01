@@ -65,7 +65,7 @@
   "chooseField": "选择$label",
   "saveSettings": "保存设置",
   "saveFailed": "保存失败 $error",
-  "headDetailsTitle": "第 $page 页  ·  符头详情",
+  "reviewInRightbar": "在阅读器右侧“简谱修改”栏的“音高校对”页签中查看与修改；打开本面板或按 F8 后点击符头框也可直接定位到该符头。",
   "descLine1": "$pitch   ·   $template   ·   可信度 $grade",
   "descSystem": "系统 $system   谱表 $staff   小节 $measure",
   "descVoicing": "和弦 $chord   声部 $voice",

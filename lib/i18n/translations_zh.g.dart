@@ -51,6 +51,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$project$zh project = Translations$project$zh._(_root);
 	late final Translations$reader$zh reader = Translations$reader$zh._(_root);
 	late final Translations$recognition$zh recognition = Translations$recognition$zh._(_root);
+	late final Translations$rightbar$zh rightbar = Translations$rightbar$zh._(_root);
 	late final Translations$settings$zh settings = Translations$settings$zh._(_root);
 }
 
@@ -178,6 +179,9 @@ class Translations$leftbar$zh {
 
 	/// zh: '展开侧边栏'
 	String get expand => '展开侧边栏';
+
+	/// zh: '外观'
+	String get appearance => '外观';
 }
 
 // Path: library
@@ -247,15 +251,6 @@ class Translations$music$zh {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
-
-	/// zh: '音高校对'
-	String get reviewAction => '音高校对';
-
-	/// zh: '音高校对 · 第 $page 页'
-	String title({required Object page}) => '音高校对   ·   第 ${page} 页';
-
-	/// zh: '关闭校对'
-	String get closeTooltip => '关闭校对';
 
 	/// zh: '读取失败 · $error'
 	String loadFailed({required Object error}) => '读取失败 · ${error}';
@@ -503,6 +498,9 @@ class Translations$reader$zh {
 	/// zh: '识别中'
 	String get recognizing => '识别中';
 
+	/// zh: '识别中 $percent%'
+	String recognizingPercent({required Object percent}) => '识别中 ${percent}%';
+
 	/// zh: '打开 PDF 或工程'
 	String get openFile => '打开 PDF 或工程';
 
@@ -530,8 +528,8 @@ class Translations$reader$zh {
 	/// zh: '$x, $y pt'
 	String locatorPoint({required Object x, required Object y}) => '${x}, ${y} pt';
 
-	/// zh: 'Ctrl + 滚轮缩放 · 拖动平移 · ← → 翻页'
-	String get navigationHint => 'Ctrl + 滚轮缩放    ·    拖动平移    ·    ← → 翻页';
+	/// zh: 'Ctrl + 滚轮缩放 · 拖动简谱移动 · 拖动空白平移 · ← → 翻页'
+	String get navigationHint => 'Ctrl + 滚轮缩放    ·    拖动简谱移动    ·    拖动空白平移    ·    ← → 翻页';
 
 	/// zh: '工作区 $id · 修订 $rev'
 	String revisionTooltip({required Object id, required Object rev}) => '工作区 ${id} · 修订 ${rev}';
@@ -761,8 +759,8 @@ class Translations$recognition$zh {
 	/// zh: '保存失败 $error'
 	String saveFailed({required Object error}) => '保存失败 ${error}';
 
-	/// zh: '第 $page 页 · 符头详情'
-	String headDetailsTitle({required Object page}) => '第 ${page} 页  ·  符头详情';
+	/// zh: '在阅读器右侧“简谱修改”栏的“音高校对”页签中查看与修改；打开本面板或按 F8 后点击符头框也可直接定位到该符头。'
+	String get reviewInRightbar => '在阅读器右侧“简谱修改”栏的“音高校对”页签中查看与修改；打开本面板或按 F8 后点击符头框也可直接定位到该符头。';
 
 	/// zh: '$pitch · $template · 可信度 $grade'
 	String descLine1({required Object pitch, required Object template, required Object grade}) => '${pitch}   ·   ${template}   ·   可信度 ${grade}';
@@ -789,6 +787,102 @@ class Translations$recognition$zh {
 	String descBatch({required Object id, required Object batch}) => 'Audiveris #${id}   批次 ${batch}';
 
 	late final Translations$recognition$status$zh status = Translations$recognition$status$zh._(_root);
+}
+
+// Path: rightbar
+class Translations$rightbar$zh {
+	Translations$rightbar$zh._(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// zh: '简谱修改'
+	String get title => '简谱修改';
+
+	/// zh: '简谱'
+	String get tabNotation => '简谱';
+
+	/// zh: '音高校对'
+	String get tabReview => '音高校对';
+
+	/// zh: '符头详情'
+	String get detailsTitle => '符头详情';
+
+	/// zh: '请先加宽窗口，再打开音高校对。'
+	String get widenHint => '请先加宽窗口，再打开音高校对。';
+
+	/// zh: '收起简谱栏'
+	String get collapse => '收起简谱栏';
+
+	/// zh: '展开简谱栏'
+	String get show => '展开简谱栏';
+
+	/// zh: '更多编辑…'
+	String get more => '更多编辑…';
+
+	/// zh: '数字'
+	String get number => '数字';
+
+	/// zh: '升降号'
+	String get alter => '升降号';
+
+	/// zh: '八度点'
+	String get dots => '八度点';
+
+	/// zh: '降号'
+	String get flat => '降号';
+
+	/// zh: '还原号'
+	String get natural => '还原号';
+
+	/// zh: '升号'
+	String get sharp => '升号';
+
+	/// zh: '增加八度点'
+	String get dotAdd => '增加八度点';
+
+	/// zh: '减少八度点'
+	String get dotRemove => '减少八度点';
+
+	/// zh: '无点'
+	String get dotNone => '无点';
+
+	/// zh: '恢复唱名'
+	String get restore => '恢复唱名';
+
+	/// zh: '已锁定'
+	String get locked => '已锁定';
+
+	/// zh: '解锁后可修改简谱'
+	String get lockedHint => '解锁后可修改简谱';
+
+	/// zh: '未选中标注'
+	String get emptyTitle => '未选中标注';
+
+	/// zh: '拖动简谱数字可自由调整位置；点选数字或符头，即可在这里修改。'
+	String get emptyHint => '拖动简谱数字可自由调整位置；点选数字或符头，即可在这里修改。';
+
+	/// zh: '已选 $count 项'
+	String selected({required Object count}) => '已选 ${count} 项';
+
+	/// zh: '实际音高'
+	String get pitch => '实际音高';
+
+	/// zh: '谱表 $staff'
+	String staff({required Object staff}) => '谱表 ${staff}';
+
+	/// zh: '小节 $bar'
+	String bar({required Object bar}) => '小节 ${bar}';
+
+	/// zh: '解锁'
+	String get unlock => '解锁';
+
+	/// zh: '加点'
+	String get dotAddShort => '加点';
+
+	/// zh: '减点'
+	String get dotRemoveShort => '减点';
 }
 
 // Path: settings
@@ -1084,8 +1178,8 @@ class Translations$editor$panel$zh {
 	/// zh: '点击遗漏的符头并输入实际音高。'
 	String get addHint => '点击遗漏的符头并输入实际音高。';
 
-	/// zh: '拖动空白处框选，Ctrl 加选。按住空格拖动平移。'
-	String get selectHint => '拖动空白处框选，Ctrl 加选。按住空格拖动平移。';
+	/// zh: '拖动简谱可自由移动；拖动空白处框选，Ctrl 加选。按住空格拖动平移。'
+	String get selectHint => '拖动简谱可自由移动；拖动空白处框选，Ctrl 加选。按住空格拖动平移。';
 
 	/// zh: '数值超出可用范围'
 	String get outOfRange => '数值超出可用范围';
@@ -1694,7 +1788,7 @@ extension on Translations {
 			'editor.panel.cancelAdd' => '取消补漏',
 			'editor.panel.snap' => '吸附',
 			'editor.panel.addHint' => '点击遗漏的符头并输入实际音高。',
-			'editor.panel.selectHint' => '拖动空白处框选，Ctrl 加选。按住空格拖动平移。',
+			'editor.panel.selectHint' => '拖动简谱可自由移动；拖动空白处框选，Ctrl 加选。按住空格拖动平移。',
 			'editor.panel.outOfRange' => '数值超出可用范围',
 			'editor.panel.state.locked' => '已锁定',
 			'editor.panel.state.manual' => '人工定位',
@@ -1792,6 +1886,7 @@ extension on Translations {
 			'leftbar.current' => '当前乐谱',
 			'leftbar.collapse' => '收起侧边栏',
 			'leftbar.expand' => '展开侧边栏',
+			'leftbar.appearance' => '外观',
 			'library.heroTitle' => '打开一份乐谱',
 			'library.heroBody' => '支持 PDF、.duoscore 工程和 .bak 备份。修改自动保存到本机。',
 			'library.importing' => '正在导入…',
@@ -1806,9 +1901,6 @@ extension on Translations {
 			'library.privacyNote' => '乐谱与修改只保存在本机 · 支持离线使用',
 			'logs.title' => 'DuoScore 运行日志',
 			'logs.short' => '运行日志',
-			'music.reviewAction' => '音高校对',
-			'music.title' => ({required Object page}) => '音高校对   ·   第 ${page} 页',
-			'music.closeTooltip' => '关闭校对',
 			'music.loadFailed' => ({required Object error}) => '读取失败 · ${error}',
 			'music.noteCount' => ({required Object count}) => '${count} 个符头',
 			'music.issuesOnly' => ({required Object count}) => '仅疑点 · ${count}',
@@ -1885,6 +1977,7 @@ extension on Translations {
 			'reader.editAnnotations' => '编辑标注',
 			'reader.recognize' => '识别乐谱',
 			'reader.recognizing' => '识别中',
+			'reader.recognizingPercent' => ({required Object percent}) => '识别中 ${percent}%',
 			'reader.openFile' => '打开 PDF 或工程',
 			'reader.notSaved' => ({required Object e}) => '未提交 · ${e}',
 			'reader.paletteFailed' => ({required Object e}) => '保存配色失败 · ${e}',
@@ -1894,7 +1987,7 @@ extension on Translations {
 			'reader.nextPage' => '下一页',
 			'reader.locatorHint' => '定位模式 · 点击查看坐标',
 			'reader.locatorPoint' => ({required Object x, required Object y}) => '${x}, ${y} pt',
-			'reader.navigationHint' => 'Ctrl + 滚轮缩放    ·    拖动平移    ·    ← → 翻页',
+			'reader.navigationHint' => 'Ctrl + 滚轮缩放    ·    拖动简谱移动    ·    拖动空白平移    ·    ← → 翻页',
 			'reader.revisionTooltip' => ({required Object id, required Object rev}) => '工作区 ${id} · 修订 ${rev}',
 			'reader.archived' => '已写入工程文件',
 			'reader.unarchived' => '已在本机保存 · 未归档',
@@ -2000,7 +2093,7 @@ extension on Translations {
 			'recognition.chooseField' => ({required Object label}) => '选择${label}',
 			'recognition.saveSettings' => '保存设置',
 			'recognition.saveFailed' => ({required Object error}) => '保存失败 ${error}',
-			'recognition.headDetailsTitle' => ({required Object page}) => '第 ${page} 页  ·  符头详情',
+			'recognition.reviewInRightbar' => '在阅读器右侧“简谱修改”栏的“音高校对”页签中查看与修改；打开本面板或按 F8 后点击符头框也可直接定位到该符头。',
 			'recognition.descLine1' => ({required Object pitch, required Object template, required Object grade}) => '${pitch}   ·   ${template}   ·   可信度 ${grade}',
 			'recognition.descSystem' => ({required Object system, required Object staff, required Object measure}) => '系统 ${system}   谱表 ${staff}   小节 ${measure}',
 			'recognition.descVoicing' => ({required Object chord, required Object voice}) => '和弦 ${chord}   声部 ${voice}',
@@ -2017,6 +2110,35 @@ extension on Translations {
 			'recognition.status.failed' => '失败',
 			'recognition.status.interrupted' => '已中断',
 			'recognition.status.cancelled' => '已取消',
+			'rightbar.title' => '简谱修改',
+			'rightbar.tabNotation' => '简谱',
+			'rightbar.tabReview' => '音高校对',
+			'rightbar.detailsTitle' => '符头详情',
+			'rightbar.widenHint' => '请先加宽窗口，再打开音高校对。',
+			'rightbar.collapse' => '收起简谱栏',
+			'rightbar.show' => '展开简谱栏',
+			'rightbar.more' => '更多编辑…',
+			'rightbar.number' => '数字',
+			'rightbar.alter' => '升降号',
+			'rightbar.dots' => '八度点',
+			'rightbar.flat' => '降号',
+			'rightbar.natural' => '还原号',
+			'rightbar.sharp' => '升号',
+			'rightbar.dotAdd' => '增加八度点',
+			'rightbar.dotRemove' => '减少八度点',
+			'rightbar.dotNone' => '无点',
+			'rightbar.restore' => '恢复唱名',
+			'rightbar.locked' => '已锁定',
+			'rightbar.lockedHint' => '解锁后可修改简谱',
+			'rightbar.emptyTitle' => '未选中标注',
+			'rightbar.emptyHint' => '拖动简谱数字可自由调整位置；点选数字或符头，即可在这里修改。',
+			'rightbar.selected' => ({required Object count}) => '已选 ${count} 项',
+			'rightbar.pitch' => '实际音高',
+			'rightbar.staff' => ({required Object staff}) => '谱表 ${staff}',
+			'rightbar.bar' => ({required Object bar}) => '小节 ${bar}',
+			'rightbar.unlock' => '解锁',
+			'rightbar.dotAddShort' => '加点',
+			'rightbar.dotRemoveShort' => '减点',
 			'settings.title' => '外观与语言',
 			'settings.subtitle' => '更改立即生效并保存在本机。',
 			'settings.theme' => '主题',

@@ -11,10 +11,10 @@ import '../../style.dart';
 import '../recognition/recognition_model.dart';
 import '../recognition/recognition_panel.dart';
 import '../recognition/heads_overlay.dart';
+import '../music/music_model.dart';
 import '../../../domain/engines/layout/annotations.dart';
 import '../../../domain/page_geometry.dart';
 import '../../../data/database/annotation_store.dart';
-import '../music/music_review.dart';
 import 'annotation_bar.dart';
 import 'layout_dialog.dart';
 import 'annotation_layer.dart';
@@ -25,18 +25,12 @@ import '../../../domain/use_cases/edit_marks.dart';
 import 'viewport.dart';
 import 'raster.dart';
 import 'project_actions.dart';
-import '../logs.dart';
-import '../settings.dart';
+import 'rightbar.dart';
 
 class Reader extends ConsumerStatefulWidget {
-  const Reader({
-    super.key,
-    required this.score,
-    required this.onOpen,
-    required this.onHome,
-  });
+  const Reader({super.key, required this.score, required this.onOpen});
   final Score score;
-  final VoidCallback onOpen, onHome;
+  final VoidCallback onOpen;
   @override
   ConsumerState<Reader> createState() => _ReaderState();
 }
@@ -86,6 +80,44 @@ class _ReaderState extends ConsumerState<Reader> {
     keyboard.requestFocus();
   }
 
+  /// Shows or hides the persistent right bar. It is independent
+  /// of the full editor panel: toggling it never discards the selection.
+  void toggleRightBar() {
+    setState(() => rightbar = !rightbar);
+    keyboard.requestFocus();
+  }
+
+  /// Opens the right bar's pitch-review tab for [focus] (a notehead uid) or
+  /// the current canvas selection. Pitch review and notehead details used
+  /// to be modal dialogs; they now live in the right bar, so an open
+  /// recognition panel yields to it. On windows too narrow for the bar a
+  /// snack bar asks the user to widen the window instead of failing silently.
+  void openReview({String? focus, required bool available}) {
+    if (!available) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.t.rightbar.widenHint)));
+      return;
+    }
+    setState(() {
+      recognition = false;
+      rightbar = true;
+      rightbarMode = RightBarMode.review;
+      rightbarFocus = focus;
+      rightbarRequest++;
+    });
+    keyboard.requestFocus();
+  }
+
+  /// Opens the full annotation editor from the right bar. Kept as a
+  /// separate entry so the top bar still has exactly one edit toggle.
+  void openFullEditor() {
+    if (!annotations.editing) {
+      toggleEditor();
+    } else {
+      keyboard.requestFocus();
+    }
+  }
+
   void toggleRecognition() {
     setState(() {
       recognition = !recognition;
@@ -122,6 +154,10 @@ class _ReaderState extends ConsumerState<Reader> {
   late final c = ViewportController(widget.score.pages.first);
   bool? sidebar;
   bool recognition = false;
+  bool rightbar = true;
+  RightBarMode rightbarMode = RightBarMode.notation;
+  String? rightbarFocus;
+  int rightbarRequest = 0;
   int index = 0;
   int get count => widget.score.pages.length;
   static const extent = 166.0;
@@ -184,8 +220,8 @@ class _ReaderState extends ConsumerState<Reader> {
     final source = ref.watch(rasterProvider(score.source));
     final files = ref.watch(archiveProvider) != null;
     final enabled = ref.watch(queueProvider) != null;
-    final running =
-        enabled && ref.watch(progressProvider).value?.workspace == score.id;
+    final job = enabled ? ref.watch(progressProvider).value : null;
+    final running = job != null && job.workspace == score.id;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final setup = enabled ? ref.watch(prepareMarksProvider(score.id)) : null;
     final projection = enabled
@@ -224,6 +260,16 @@ class _ReaderState extends ConsumerState<Reader> {
               e.key.job == sheet?.job,
         )
         .firstOrNull;
+    // Runs an undo/redo step and refreshes the review data shown in the
+    // persistent right bar; the bar stays open instead of being recreated.
+    Future<void> historyMove(Future<void> Function() move) async {
+      await submit(move);
+      if (mounted) {
+        ref.invalidate(musicProvider(pageKey));
+        ref.invalidate(musicHeadsProvider(pageKey));
+      }
+    }
+
     final selected =
         focused?.uid ??
         all
@@ -253,10 +299,12 @@ class _ReaderState extends ConsumerState<Reader> {
             turn(index + 1),
         const SingleActivator(LogicalKeyboardKey.pageUp): () => turn(index - 1),
         if (enabled) ...{
+          // Undo/redo can also revert pitch or solfège corrections, so the
+          // right bar's review tab must refetch its page after history moves.
           const SingleActivator(LogicalKeyboardKey.keyZ, control: true): () =>
-              submit(editor!.history.undo),
+              historyMove(editor!.history.undo),
           const SingleActivator(LogicalKeyboardKey.keyY, control: true): () =>
-              submit(editor!.history.redo),
+              historyMove(editor!.history.redo),
         },
         if (files) ...{
           const SingleActivator(LogicalKeyboardKey.keyS, control: true): () =>
@@ -367,12 +415,30 @@ class _ReaderState extends ConsumerState<Reader> {
         child: LayoutBuilder(
           builder: (context, box) {
             final wide = box.maxWidth >= 900;
-            final roomy = box.maxWidth >= 1080;
             final panel = recognition || editing
                 ? min(322.0, box.maxWidth * .72)
                 : 0.0;
+            // The right bar (notation quick edit + pitch review) lives beside
+            // the canvas whenever there is a recognised sheet and no
+            // full-height editor/recognition panel occupies the right side.
+            // The notation tab needs a wide reader area; an explicitly opened
+            // review tab stays available on narrower windows.
+            final hasSheet = enabled && sheet?.job != null;
+            final reviewing = rightbarMode == RightBarMode.review;
+            final rightbarAvailable =
+                box.maxWidth >= 960 || (reviewing && box.maxWidth >= 720);
+            final showRightbar =
+                hasSheet &&
+                rightbar &&
+                !recognition &&
+                !editing &&
+                rightbarAvailable;
+            final rightbarWidth = showRightbar
+                ? min(296.0, box.maxWidth * .32)
+                : 0.0;
             final show =
-                (sidebar ?? box.maxWidth >= 720) && box.maxWidth - panel >= 520;
+                (sidebar ?? box.maxWidth >= 720) &&
+                box.maxWidth - panel - rightbarWidth >= 520;
             const top = 58.0, bottom = 36.0;
             final rail = show ? min(172.0, box.maxWidth * .36) : 0.0;
             final showBar = enabled && box.maxHeight >= 200;
@@ -380,7 +446,7 @@ class _ReaderState extends ConsumerState<Reader> {
               0.0,
               box.maxHeight - top - bottom - (showBar ? 44 : 0),
             );
-            c.layout(Size(box.maxWidth - rail - panel, height));
+            c.layout(Size(box.maxWidth - rail - panel - rightbarWidth, height));
             if (box.maxHeight < 130 || box.maxWidth < 280) {
               return Center(child: Text(t.app.resizeWindow));
             }
@@ -488,38 +554,9 @@ class _ReaderState extends ConsumerState<Reader> {
                       ),
                       child: Row(
                         children: [
-                          Tooltip(
-                            message: t.reader.recent,
-                            child: InkWell(
-                              onTap: widget.onHome,
-                              borderRadius: BorderRadius.circular(10),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 2,
-                                  vertical: 4,
-                                ),
-                                child: Brand(compact: !roomy),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          button(
-                            Icons.view_sidebar_outlined,
-                            t.reader.thumbnails,
-                            () {
-                              setState(() => sidebar = !show);
-                              reveal();
-                            },
-                            show,
-                          ),
-                          if (wide) ...[
-                            VerticalDivider(
-                              indent: 16,
-                              endIndent: 16,
-                              width: 22,
-                              color: p.line.withValues(alpha: .8),
-                            ),
-                          ],
+                          // Navigation lives in the leftbar; this bar starts
+                          // with the document itself to avoid duplicate
+                          // collapse/home buttons next to the rail's own.
                           Expanded(
                             child: box.maxWidth < 720
                                 ? SingleChildScrollView(
@@ -551,6 +588,19 @@ class _ReaderState extends ConsumerState<Reader> {
                                     ],
                                   ),
                           ),
+                          // A single restore control when the user closed the
+                          // notation right bar; its own header has the close
+                          // button while open, so there is never a duplicate.
+                          if (hasSheet &&
+                              !rightbar &&
+                              !recognition &&
+                              !editing &&
+                              rightbarAvailable)
+                            button(
+                              Icons.view_sidebar_rounded,
+                              t.rightbar.show,
+                              toggleRightBar,
+                            ),
                           if (enabled && sheet?.job != null)
                             button(
                               Icons.edit_note_rounded,
@@ -560,11 +610,6 @@ class _ReaderState extends ConsumerState<Reader> {
                             ),
                           if (files)
                             ProjectMenu(run: writing ? null : runFileAction),
-                          if (box.maxWidth >= 520) ...[
-                            const SizedBox(width: 2),
-                            const LogButton(),
-                            const AppSettingsButton(),
-                          ],
                           if (enabled) ...[
                             const SizedBox(width: 6),
                             if (wide)
@@ -596,7 +641,9 @@ class _ReaderState extends ConsumerState<Reader> {
                                     : Icon(Icons.graphic_eq_rounded, size: 18),
                                 label: Text(
                                   running
-                                      ? t.reader.recognizing
+                                      ? t.reader.recognizingPercent(
+                                          percent: job.percent,
+                                        )
                                       : t.reader.recognize,
                                 ),
                               )
@@ -605,7 +652,11 @@ class _ReaderState extends ConsumerState<Reader> {
                                 running
                                     ? Icons.hourglass_top_rounded
                                     : Icons.graphic_eq_rounded,
-                                t.reader.recognize,
+                                running
+                                    ? t.reader.recognizingPercent(
+                                        percent: job.percent,
+                                      )
+                                    : t.reader.recognize,
                                 toggleRecognition,
                                 recognition || running,
                               ),
@@ -683,11 +734,10 @@ class _ReaderState extends ConsumerState<Reader> {
                               concerns?.hasError == true,
                           review: sheet?.job == null || selected == null
                               ? null
-                              : () => reviewMusic(context, (
-                                  workspace: score.id,
-                                  page: index + 1,
-                                  job: sheet!.job!,
-                                ), focus: selected),
+                              : () => openReview(
+                                  focus: selected,
+                                  available: box.maxWidth >= 720,
+                                ),
                           changeColor: (value) async {
                             try {
                               if (sheet?.job == null) return;
@@ -734,21 +784,49 @@ class _ReaderState extends ConsumerState<Reader> {
                               child: Column(
                                 children: [
                                   if (height > 125)
-                                    if (height > 125)
-                                      SizedBox(
-                                        height: 44,
-                                        child: Center(
-                                          child: Text(
-                                            t.reader.pageCount(count: count),
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.w700,
-                                              color: p.muted,
-                                              fontSize: 11.5,
-                                              letterSpacing: .4,
+                                    SizedBox(
+                                      height: 44,
+                                      child: Row(
+                                        children: [
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Text(
+                                              t.reader.pageCount(count: count),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                color: p.muted,
+                                                fontSize: 11.5,
+                                                letterSpacing: .4,
+                                              ),
                                             ),
                                           ),
-                                        ),
+                                          // The only thumbnails toggle: it sits
+                                          // inside the rail header it controls.
+                                          Tooltip(
+                                            message: t.reader.thumbnails,
+                                            child: InkWell(
+                                              onTap: () => setState(
+                                                () => sidebar = false,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              child: SizedBox(
+                                                width: 30,
+                                                height: 30,
+                                                child: Icon(
+                                                  Icons.view_carousel_outlined,
+                                                  size: 18,
+                                                  color: p.muted,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                        ],
                                       ),
+                                    ),
                                   Expanded(
                                     child: ListView.builder(
                                       controller: scroll,
@@ -950,44 +1028,54 @@ class _ReaderState extends ConsumerState<Reader> {
                                   id: score.id,
                                   page: index + 1,
                                   view: c.view,
+                                  onInspect: (uid) => openReview(
+                                    focus: uid,
+                                    available: box.maxWidth >= 720,
+                                  ),
                                   child: (inspect) => PageViewport(
                                     controller: c,
                                     source: source,
                                     index: index,
                                     log: ref.read(logProvider),
-                                    dragStart: !editing
-                                        ? null
-                                        : (pos) {
-                                            keyboard.requestFocus();
-                                            annotations.begin(
-                                              point(pos),
-                                              visible,
-                                            );
-                                          },
-                                    dragUpdate: !editing
-                                        ? null
-                                        : (e) {
-                                            if (annotations.start == null) {
-                                              c.pan(Pt(e.delta.dx, e.delta.dy));
-                                            } else {
-                                              annotations.update(
-                                                point(e.localPosition),
-                                                visible,
-                                                c.zoom,
-                                              );
-                                            }
-                                          },
-                                    dragEnd: !editing
-                                        ? null
-                                        : () => annotations.finish(
-                                            visible,
-                                            shift,
-                                          ),
-                                    dragCancel: !editing
-                                        ? null
-                                        : () => setState(
-                                            annotations.clearGesture,
-                                          ),
+                                    // Digits can be dragged freely at any time:
+                                    // pressing a mark starts a move, dragging
+                                    // empty canvas pans the page. Only full
+                                    // editing mode turns empty-space drags
+                                    // into box selection.
+                                    // Grab (pan or pick up a digit) while reading;
+                                    // precise (select/move) inside full edit mode.
+                                    cursor: editing
+                                        ? SystemMouseCursors.precise
+                                        : SystemMouseCursors.grab,
+                                    dragStart: (pos) {
+                                      keyboard.requestFocus();
+                                      annotations.begin(
+                                        point(pos),
+                                        visible,
+                                        box: editing,
+                                      );
+                                    },
+                                    dragUpdate: (e) {
+                                      if (annotations.start == null) {
+                                        c.pan(Pt(e.delta.dx, e.delta.dy));
+                                      } else {
+                                        annotations.update(
+                                          point(e.localPosition),
+                                          visible,
+                                          c.zoom,
+                                        );
+                                      }
+                                    },
+                                    dragEnd: () {
+                                      if (annotations.start != null) {
+                                        annotations.finish(visible, shift);
+                                      }
+                                    },
+                                    dragCancel: () {
+                                      if (annotations.start != null) {
+                                        setState(annotations.clearGesture);
+                                      }
+                                    },
                                     inspect: (pos) async {
                                       keyboard.requestFocus();
                                       final p = c.view.inverse(
@@ -1051,6 +1139,26 @@ class _ReaderState extends ConsumerState<Reader> {
                                     setState(() => recognition = false),
                               ),
                             ),
+                          if (showRightbar)
+                            _SidePanel(
+                              width: rightbarWidth,
+                              child: RightBar(
+                                page: pageKey,
+                                model: annotations,
+                                rows: chosen,
+                                palette: sheet!.palette,
+                                submit: submit,
+                                editing: annotations.editing,
+                                onEnableEditing: openFullEditor,
+                                onMore: toggleEditor,
+                                onClose: toggleRightBar,
+                                initialMode: rightbarMode,
+                                focusUid: rightbarFocus,
+                                modeRequest: rightbarRequest,
+                                onModeChanged: (next) =>
+                                    setState(() => rightbarMode = next),
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -1098,6 +1206,20 @@ class _ReaderState extends ConsumerState<Reader> {
                               ),
                             ],
                           ),
+                          // Brings the thumbnail rail back when it was closed
+                          // via the rail's own header button or hidden by a
+                          // narrow window. The top bar no longer duplicates it.
+                          if (!show && box.maxWidth - panel >= 520) ...[
+                            const SizedBox(width: 6),
+                            button(
+                              Icons.view_carousel_outlined,
+                              t.reader.thumbnails,
+                              () {
+                                setState(() => sidebar = true);
+                                reveal();
+                              },
+                            ),
+                          ],
                           const SizedBox(width: 10),
                           Container(
                             padding: const EdgeInsets.symmetric(

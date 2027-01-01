@@ -10,7 +10,6 @@ import '../../../domain/recognition_status.dart';
 import '../../../i18n/translations.g.dart';
 import '../../labels.dart';
 import '../../style.dart';
-import '../music/music_review.dart';
 import 'recognition_model.dart';
 import '../editor/edit_model.dart';
 import '../editor/edit_panel.dart';
@@ -286,14 +285,58 @@ class _PanelState extends ConsumerState<RecognitionPanel> {
                     label: Text(t.recognition.start),
                   )
                 else if (progress.workspace == id) ...[
-                  Text(
-                    '${progress.completed} / ${progress.total}  ·  ${progress.number > 0 ? "${t.common.pageN(page: progress.number)}  ·  " : ""}${_stage(progress.stage, t)}',
+                  // Percentage-first progress: the big number is the overall
+                  // share of pages done (including the current page's stage
+                  // estimate); page count and stage stay as secondary detail.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '${progress.percent}%',
+                        key: const Key('recognition-percent'),
+                        style: TextStyle(
+                          fontSize: 28,
+                          height: 1.05,
+                          fontWeight: FontWeight.w800,
+                          color: p.teal,
+                          fontFamily: 'Segoe UI',
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            '${progress.number > 0 ? "${t.common.pageN(page: progress.number)}  ·  " : ""}${_stage(progress.stage, t)}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: p.muted,
+                              height: 1.3,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4, left: 6),
+                        child: Text(
+                          '${progress.completed} / ${progress.total}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: p.muted,
+                            fontFamily: 'Segoe UI',
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   LinearProgressIndicator(
-                    value: progress.completed == 0
-                        ? null
-                        : progress.completed / progress.total,
+                    value: progress.fraction,
+                    minHeight: 6,
                   ),
                   TextButton.icon(
                     onPressed: vm.cancel,
@@ -302,17 +345,24 @@ class _PanelState extends ConsumerState<RecognitionPanel> {
                   ),
                 ] else
                   Text(t.recognition.otherWorkspaceBusy),
-                if (current?.active case final job?)
-                  OutlinedButton.icon(
-                    onPressed: busy
-                        ? null
-                        : () => reviewMusic(context, (
-                            workspace: id,
-                            page: page,
-                            job: job,
-                          )),
-                    icon: const Icon(Icons.piano_outlined, size: 18),
-                    label: Text(t.music.reviewAction),
+                // Pitch review now lives in the reader's right bar; the
+                // recognition panel only points there (with F8 for head boxes).
+                if (current?.active != null)
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline_rounded,
+                        size: 15,
+                        color: p.muted,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          t.recognition.reviewInRightbar,
+                          style: TextStyle(fontSize: 12.5, color: p.muted),
+                        ),
+                      ),
+                    ],
                   ),
                 if (!busy && failed.isNotEmpty)
                   OutlinedButton(
