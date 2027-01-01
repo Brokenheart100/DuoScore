@@ -117,7 +117,7 @@
     },
     "preference": "Placement preference",
     "placement": {
-      "smart": "Smart layout",
+      "smart": "Align below, then search 8 directions",
       "below": "Below first",
       "above": "Above first",
       "inside": "Inside",
@@ -134,7 +134,7 @@
     "offsetHint": "0–12",
     "allowShrink": "Allow shrinking",
     "allowFlip": "Allow flipping side",
-    "hint": "Leave the target size empty to follow staff spacing. Locked and manually positioned marks keep their position.",
+    "hint": "Smart layout aligns digits below each staff, then tries eight directions for blocked marks. Leave the target size blank to follow staff spacing. Locked and manually positioned marks stay in place.",
     "conflict": {
       "layoutInk": "Not enough blank space around the original score",
       "layoutSpace": "Occupied by nearby marks or protected areas",

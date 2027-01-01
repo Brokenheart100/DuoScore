@@ -107,7 +107,7 @@ P1 使用 pdfrx 和 PDFium 读取并渲染页面，`lib/domain/page_geometry.dar
 1. [识别预处理](../assets/omr/prepare_page.py)将原稿灰度 <240 的像素标为占用，按页和批次保存 zlib 压缩掩模及变换。旧批次首次主动排版由 PDFium 补图。[独立 Isolate](../lib/data/services/layout_service.dart)解压并构建[积分图和空间索引](../lib/domain/engines/collision/occupancy.dart)。超过 1200 万像素时按块做逻辑或，保留细线。用带安全距离的矩形查询原稿，标注互相避让时双方各留间距。
 2. 用局部谱线间距确定候选距离与字号，用同一字体度量生成数字、变音和点的边界。同谱表同小节中，起音偏移一致且横距不超过 1.5 个谱线间距的声部临时合为一列。起音证据不全时横距上限收紧到半个间距。按原谱符头纵坐标排序，保留和弦、声部和编辑身份。单独保留每个成员的命中区域。
 3. 在下方、上方、谱表间及允许的水平范围内生成候选。剔除越界、碰到原稿或锁定项、低于最小字号的方案。优先满足硬约束，再比较离锚点的距离、水平偏移、换边、基线变化和缩小幅度。
-4. [排版引擎](../lib/domain/engines/layout/adaptive.dart)先估算可容纳最多单音的共同基线，随后按谱表、横纵坐标和 ID 依次选取评分最低的合法位置。同列整体避让和换边，错开的符头分别遵守水平偏移上限。局部重排考虑同列已固定标注的上下顺序。范围外、人工定位和锁定组作为固定障碍。有限搜索找不到解时保留 ID 和锚点，写入原稿、邻近标注或几何限制导致的疑点。
+4. [排版引擎](../lib/domain/engines/layout/adaptive.dart)默认执行[两轮排版](verification/below-first.md)。第一轮按系统和谱表独立试排下方的 19 条基线，选择可容纳原字号列数最多、同分时最近的一条，固定所有能放下的列。单音与和弦首音按数字中心对齐，升降号和八度点计入避让。第二轮仅对剩余列搜索八个方向，比较与基线的距离、横移、换边及缩小代价。同列整体移动，遵守水平偏移上限和相邻起音中点限制，避开相邻谱表。局部重排考虑同列已固定标注的上下顺序。范围外、人工定位和锁定组作为固定障碍。有限搜索找不到解时保留 ID 和锚点，写入原稿、邻近标注或几何限制导致的疑点。
 5. 画布与导出共用页面级绘制描述，字体替换须重新测量并提示。冲突、选框、高亮、辅助线只存在于编辑图层。
 
 [排版设置](../lib/ui/features/editor/layout_dialog.dart)通过 [LayoutRepository](../lib/data/repositories/layout_repository.dart)按组、小节、页或全谱重排。参数版本 1 存在 styles 的 layout/page 和 layout/组ID 下。先在事务外计算各页，再校验工程修订和活动批次，一次提交全部目标页、参数、掩模、标注、疑点和一次修订递增。范围外记录保持原值。音乐校对时按当前批次的页设置与局部覆盖重新计算。Riverpod 监听当前页和全谱疑点。详见 [P5 验收](verification/P5.md)。
@@ -136,7 +136,7 @@ P1 使用 pdfrx 和 PDFium 读取并渲染页面，`lib/domain/page_geometry.dar
 
 ### 4.1 P3 的音乐上下文与校正
 
-- [页面预处理](../assets/omr/prepare_page.py)提取水平可见的 SMuFL 和标准 Unicode 高低谱号字形原点，与符头字体投票分离。[解析器](../lib/data/services/note_parser.dart)在局部谱表中心上下一个谱线间距附近匹配谱号，容差为 0.32 个间距。旋转页、无可靠字形或同位冲突时跳过。[Java 适配器](../assets/omr/DuoExtract.java)按实际谱表和符头横坐标查找 Audiveris 谱号，沿谱线中轴采样原图，忽略谱线像素，用多档大小的 Bravura 高、低音谱号模板补查换号。TSV 追加引擎谱号横坐标、图像谱号和位置、小节内起音时间。解析器 v3 仍可读旧 TSV。
+- [页面预处理](../assets/omr/prepare_page.py)提取水平可见的 SMuFL 和标准 Unicode 高低谱号字形原点，与符头字体投票分离。[解析器](../lib/data/services/note_parser.dart)在局部谱表中心上下一个谱线间距附近匹配谱号，容差为 0.32 个间距。旋转页、无可靠字形或同位冲突时跳过。[Java 适配器](../assets/omr/DuoExtract.java)按实际谱表和符头横坐标查找 Audiveris 谱号，沿谱线中轴采样原图，忽略谱线像素，用多档大小的 Bravura 高、低音谱号模板补查换号。TSV 追加引擎谱号横坐标、图像谱号和位置、小节内起音时间。解析器 v4 将 CLEF 行与符头分开读取，兼容旧 TSV。识别页详情保存所选模板的谱号框，使用 PDF 显示坐标。界面按活动批次读取，在符头层绘制紫色边框。行末预告谱号无需依附后续音符，框不参与音符计数、编辑或导出。
 - [音乐上下文](../lib/domain/use_cases/score_music.dart)依次处理系统、横坐标、同位符头。[谱号时间线](../lib/domain/engines/geometry/clef.dart)在各系统各谱表中独立生效，按位置比较引擎、图像与 PDF 证据。人工修正持续到下一明确事件，换号时按新谱号和线间位置重算音级，应用调号、临时变音和八度线。冲突保留疑点和引擎原值。按谱表、小节、自然音级与八度跟踪临时记号，延音按来源 ID 继承键盘实际音高。Audiveris 的 alteration 已解析，八度线另行处理。其他输入可以用 alterResolved 和 shiftResolved 显式标记解析状态。
 - [唱名转换器](../lib/domain/engines/notation/notation.dart)用音名级差确定数字和八度组，半音差确定升降量。首调需要确认参考音，调号改变后重新核对候选。唱名以本页小节为边界，存储为左闭右开区间。不同页的引擎小节编号独立，当前不推断跨页延音和唱名延续。
 - [音乐数据访问层](../lib/data/database/music_store.dart)把初始推导结果和疑点写入识别页事务。旧库首次读取时按页补齐。编辑时在事务外重放本页上下文，按稳定 ID 比较结果，只写入变化项。事务检查活动批次和工作区修订，更新校正、事件、疑点和修订。失败整体回滚。Riverpod [校对模型](../lib/ui/features/music/music_model.dart)只刷新当前批次的音乐数据。
@@ -264,7 +264,7 @@ flowchart LR
 
 ### 8.1 色板与主题
 
-[style.dart](../lib/ui/style.dart) 定义语义色板 `AppPalette extends ThemeExtension<AppPalette>`，界面通过 `context.colors` 读取；[buildAppTheme](../lib/ui/style.dart) 按亮度生成 `ThemeData`：设置 `ColorScheme`（primary/onPrimary/surface/onSurface/outline/error）、`scaffoldBackgroundColor`、对话框/弹出菜单/底部面板/分割线/文本选择颜色，并挂载对应色板。Material 按钮、输入框、Chip、SnackBar、Dialog 与菜单因此自动适配；自绘组件和自定义背景显式取色。
+[style.dart](../lib/ui/style.dart) 定义语义色板 `AppPalette extends ThemeExtension<AppPalette>`，界面通过 `context.colors` 读取；[buildAppTheme](../lib/ui/style.dart) 按亮度生成 `ThemeData`：设置 `ColorScheme`（primary/onPrimary/secondaryContainer/onSecondaryContainer/surface/onSurface/outline/error）、`scaffoldBackgroundColor`、圆角按钮（Filled/Text/Outlined）、输入框、Chip、浮动 SnackBar、Tooltip、进度条与滚动条、对话框/弹出菜单/底部面板的圆角与层级、分割线与文本选择颜色，并挂载对应色板。`MaterialApp` 设置 260ms 的主题过渡，首页与阅读器切换用 240ms 淡入淡出；Material 按钮、输入框、Chip、SnackBar、Dialog 与菜单因此自动适配；自绘组件和自定义背景显式取色。
 
 | 语义 | 浅色 | 深色 | 用途 |
 | --- | --- | --- | --- |
@@ -280,6 +280,9 @@ flowchart LR
 | `page` | 白 | 白 | 始终白色的 PDF 纸面 |
 | `warning` / `error` / `danger`+`onDanger` | `#a34418` / `#b3261e` / `#9c3727`+白 | `#ffb36b` / `#ff9e8e` / `#9c3727`+白 | 警示、错误文字、错误横幅 |
 | `shadow` | `#280e242d` | `#99000000` | 纸面投影 |
+| `heroEnd` | `#f2f3e7` | `#1e2e28` | 首页主卡片与设置对话框头部渐变终点 |
+| `surfaceAlt` | `#eef3f1` | `#1c2f2c` | 次级表面、深色 SnackBar 底色 |
+| `accent` / `accentSoft` | `#9a5a08` / `#fbefd9` | `#f2c078` / `#33291a` | 暖色点缀（≥4.5:1）与柔和强调背景 |
 
 **白纸边界。** PDF 页面及其上的简谱数字、符头框、选择/悬停/问题强调、布局选框与坐标标记始终画在白色纸面上，颜色固定，不随应用主题反转（[mark_painter.dart](../lib/ui/features/editor/painters/mark_painter.dart)、[heads_overlay.dart](../lib/ui/features/recognition/heads_overlay.dart) 的 `_Boxes`、[viewport.dart](../lib/ui/features/editor/viewport.dart) 的 `LocatorPainter`、首页 `_Sheets` 插画）；只有纸外画布底、投影、缩略图外框与面板跟随色板。Talker 日志查看器是独立的嵌套 `material_ui` 应用，继续使用固定的深色控制台主题；只把标题和返回提示本地化。
 
@@ -288,7 +291,7 @@ flowchart LR
 - [app_settings.dart](../lib/app/app_settings.dart)：`AppSettings(themeMode: ThemeMode.system, locale: AppLocale.zh)`；`parseThemeMode`/`parseAppLocale` 校验未知值并回退默认；`AppSettingsStore` 抽象由 `PrefsSettingsStore`（`SharedPreferencesAsync`）实现，测试用 `MemorySettingsStore`。键为 `appearance.themeMode`（`system`/`light`/`dark`）与 `appearance.locale`（`zh`/`en`）。
 - [main.dart](../lib/main.dart) 在创建日志后读取偏好为 `initialSettings`，调用 `LocaleSettings.setLocale` 并记录 `app.settings_loaded`；`ProviderScope` 用 `appSettingsProvider.overrideWith` 注入控制器与同一存储。偏好读取失败回退默认值；写入失败保留本次会话的内存选择。
 - [DuoScore.build](../lib/app/duoscore.dart) 监听 `appSettingsProvider`，把 `theme`/`darkTheme`/`themeMode` 与 `locale`/`supportedLocales`/`localizationsDelegates` 交给 `MaterialApp`。默认主题跟随 Windows；默认语言固定为简体中文（不跟随系统语言），避免既有中文工作流与测试在英文系统上意外切换。
-- [settings.dart](../lib/ui/features/settings.dart) 的 `AppSettingsButton` 打开 `AppSettingsDialog`：`ChoiceChip` 选择 跟随系统/浅色/深色 与 简体中文/English，点击即调用控制器并重建整个应用。首页右上角始终显示日志与设置入口（窄于 660 时日志按钮只显示图标）；阅读器顶栏在宽度 ≥ 520 时显示日志与设置图标，更窄时隐藏以避免裁剪，回首页仍可进入设置。
+- [settings.dart](../lib/ui/features/settings.dart) 的 `AppSettingsButton` 打开 `AppSettingsDialog`：圆角 `Dialog` 带渐变头部（图标、标题、说明、关闭按钮）、分组标签与底部“偏好仅保存在本机”提示；`ChoiceChip` 选择 跟随系统/浅色/深色 与 简体中文/English，点击即调用控制器并重建整个应用。首页右上角始终显示日志与设置入口（窗口窄于 700 时日志按钮只显示图标；窄于 340 时品牌只保留图标）；阅读器顶栏在宽度 ≥ 520 时显示日志与设置图标，更窄时隐藏以避免裁剪，回首页仍可进入设置。
 
 ### 8.3 Slang 生成与运行时
 
@@ -307,3 +310,4 @@ flowchart LR
 - `test/appearance_i18n_test.dart`：浅/深色关键配色对比度（主要文字、次要文字、强调、警示、错误与危险横幅 ≥ 4.5:1，白纸保持白色）；`buildAppTheme` 的扩展/色板/色板角色；偏好解析、未知值回退与写入次数；全部 `*_zh.i18n.json` 与 `*_en.i18n.json` 的键集合与非空值一致；`AppLocale`/Flutter 本地化代理支持 zh/en；真实 `DuoScore` 以深色英文启动，打开设置后切换为简体中文与浅色并写入偏好。
 - 既有 `test/reader_test.dart`、`test/log_viewer_test.dart`、`test/logging_test.dart` 与集成测试断言的中文默认值保持不变；`test/log_viewer_test.dart` 增加了 `TranslationProvider` 包装。
 - 视觉与持久化验收：Windows Release 构建后在真实窗口中分别查看浅色/深色、简体中文/English，并重启确认主题与语言恢复，记录见[外观与语言验收记录](verification/appearance-i18n.md)。
+- 界面现代化刷新（2026-12-31 起）：[library.dart](../lib/ui/features/library.dart) 为工作台主视觉（eyebrow 标签、渐变卡片、环境光、键帽快捷键提示、隐私说明）与最近打开卡片列表；[reader.dart](../lib/ui/features/editor/reader.dart) 为顶栏 `_ToolGroup` 工具分组（缩放/适页）、品牌与文件名层级、识别与打开主次按钮、缩略图轨选中态、`_SidePanel` 与底栏状态胶囊；[viewport.dart](../lib/ui/features/editor/viewport.dart) 为纸面增加双层阴影（纸外画布底仍为 `canvas` 渐变）；[duoscore.dart](../lib/app/duoscore.dart) 增加 `_ErrorBanner` 浮动错误提示。新增 `test/ui_refresh_test.dart`（4 项）覆盖首页中英文、最近列表打开与阅读器响应式；真实窗口记录见[界面现代化刷新验收](verification/appearance-i18n.md#ui-refresh-2027)。

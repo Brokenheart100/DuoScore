@@ -8,5 +8,6 @@
   "language": "Language",
   "languageZh": "简体中文",
   "languageEn": "English",
-  "openSettings": "Appearance & language"
+  "openSettings": "Appearance & language",
+  "localHint": "Preferences stay on this device"
 }

@@ -35,6 +35,7 @@ def check_outputs(folder, *, require_container=True):
             require(re.search(r"exit=0 .*cancelled=false" + suffix, logs), directory)
             lines = (directory/"sheet.png.tsv").read_text(encoding="utf8").splitlines()
             require(lines[0] == trial["effective"] + "\t1", directory)
+            lines = [line for line in lines if not line.startswith("CLEF\t")]
             require(len(lines)-3 == trial["count"], directory)
             require(lines[-1] == f"END\t{len(lines)-3}", directory)
             ids = {line.split("\t")[0] for line in lines[2:-1]}

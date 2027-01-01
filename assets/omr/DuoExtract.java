@@ -38,7 +38,7 @@ public class DuoExtract extends RunClass {
     // mid-measure clefs that the rhythm/measure builder may have discarded.
     // Eight samples per space fit the vertical profile in one machine word.
     record Symbol(String shape, long[] ink, long area, int count) {}
-    record Match(String shape, int x, double score) {}
+    record Match(String shape, int x, double score, java.awt.Rectangle box) {}
     static final int UNIT = 8;
     static List<Symbol> templates() throws IOException {
         var result = new ArrayList<Symbol>();
@@ -119,7 +119,12 @@ public class DuoExtract extends RunClass {
                     if (prior.getValue().score >= score) continue;
                     events.pollLastEntry();
                 }
-                events.put(x, new Match(t.shape, x, score));
+                int top = Long.numberOfTrailingZeros(t.area);
+                int bottom = 64 - Long.numberOfLeadingZeros(t.area);
+                int y = (int)Math.floor(middle.applyAsDouble(x) + (top - 32) * unit);
+                var box = new java.awt.Rectangle(x, y, (int)Math.ceil(t.ink.length * unit),
+                    (int)Math.ceil((bottom - top) * unit));
+                events.put(x, new Match(t.shape, x, score, box));
             }
         }
         return events;
@@ -147,6 +152,18 @@ public class DuoExtract extends RunClass {
                         var row = signs.get(sign.getStaff());
                         if (row != null) row.merge(sign.getCenter().x, sign,
                             (a,b) -> a.getBestGrade() >= b.getBestGrade() ? a : b);
+                    }
+                    // Emit signs independently, including courtesy clefs after the last note.
+                    for (var staff : sys.getStaves()) {
+                        var boxes = new ArrayList<java.awt.Rectangle>();
+                        for (var sign : signs.get(staff).values()) boxes.add(sign.getBounds());
+                        for (var match : scans.get(staff).values()) {
+                            if (boxes.stream().noneMatch(b -> b.intersects(match.box))) boxes.add(match.box);
+                        }
+                        for (var box : boxes) {
+                            var b = box.intersection(pixels.getBounds());
+                            if (!b.isEmpty()) w.write("CLEF\t" + b.x + "\t" + b.y + "\t" + b.width + "\t" + b.height + "\n");
+                        }
                     }
                     var ties = new HashMap<Integer, String>();
                     for (var mark : sys.getSig().inters(SlurInter.class)) {

@@ -44,6 +44,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$app$zh app = Translations$app$zh._(_root);
 	late final Translations$common$zh common = Translations$common$zh._(_root);
 	late final Translations$editor$zh editor = Translations$editor$zh._(_root);
+	late final Translations$leftbar$zh leftbar = Translations$leftbar$zh._(_root);
 	late final Translations$library$zh library = Translations$library$zh._(_root);
 	late final Translations$logs$zh logs = Translations$logs$zh._(_root);
 	late final Translations$music$zh music = Translations$music$zh._(_root);
@@ -152,6 +153,33 @@ class Translations$editor$zh {
 	late final Translations$editor$layout$zh layout = Translations$editor$layout$zh._(_root);
 }
 
+// Path: leftbar
+class Translations$leftbar$zh {
+	Translations$leftbar$zh._(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// zh: '导航'
+	String get navigation => '导航';
+
+	/// zh: '首页'
+	String get home => '首页';
+
+	/// zh: '打开乐谱'
+	String get open => '打开乐谱';
+
+	/// zh: '当前乐谱'
+	String get current => '当前乐谱';
+
+	/// zh: '收起侧边栏'
+	String get collapse => '收起侧边栏';
+
+	/// zh: '展开侧边栏'
+	String get expand => '展开侧边栏';
+}
+
 // Path: library
 class Translations$library$zh {
 	Translations$library$zh._(this._root);
@@ -183,6 +211,18 @@ class Translations$library$zh {
 
 	/// zh: '本机副本 · $id'
 	String localCopy({required Object id}) => '本机副本  ·  ${id}';
+
+	/// zh: '本地离线乐谱工作台'
+	String get eyebrow => '本地离线乐谱工作台';
+
+	/// zh: '从这里继续最近的乐谱'
+	String get recentSubtitle => '从这里继续最近的乐谱';
+
+	/// zh: '打开 PDF 或工程后，会显示在这里，方便下次继续。'
+	String get recentEmptyHint => '打开 PDF 或工程后，会显示在这里，方便下次继续。';
+
+	/// zh: '乐谱与修改只保存在本机 · 支持离线使用'
+	String get privacyNote => '乐谱与修改只保存在本机 · 支持离线使用';
 }
 
 // Path: logs
@@ -694,8 +734,8 @@ class Translations$recognition$zh {
 	/// zh: '采用新批次'
 	String get adoptNewBatch => '采用新批次';
 
-	/// zh: '点击画布上的符头框查看来源与 ID。'
-	String get inspectHint => '点击画布上的符头框查看来源与 ID。';
+	/// zh: '紫框标出谱号。点击符头框查看来源与 ID。'
+	String get inspectHint => '紫框标出谱号。点击符头框查看来源与 ID。';
 
 	/// zh: '本机识别引擎'
 	String get pathDialogTitle => '本机识别引擎';
@@ -788,6 +828,9 @@ class Translations$settings$zh {
 
 	/// zh: '外观与语言'
 	String get openSettings => '外观与语言';
+
+	/// zh: '偏好仅保存在本机'
+	String get localHint => '偏好仅保存在本机';
 }
 
 // Path: app.filePicker
@@ -1221,8 +1264,8 @@ class Translations$editor$layout$zh {
 	/// zh: '允许换边'
 	String get allowFlip => '允许换边';
 
-	/// zh: '目标字号留空时跟随谱线间距。锁定和人工定位的标注保留原位。'
-	String get hint => '目标字号留空时跟随谱线间距。锁定和人工定位的标注保留原位。';
+	/// zh: '智能排版先对齐每个谱表下方的数字，放不下时再向八个方向找空白。目标字号留空时跟随谱线间距。锁定和人工定位的标注保留原位。'
+	String get hint => '智能排版先对齐每个谱表下方的数字，放不下时再向八个方向找空白。目标字号留空时跟随谱线间距。锁定和人工定位的标注保留原位。';
 
 	late final Translations$editor$layout$conflict$zh conflict = Translations$editor$layout$conflict$zh._(_root);
 
@@ -1523,8 +1566,8 @@ class Translations$editor$layout$placement$zh {
 
 	// Translations
 
-	/// zh: '智能排版'
-	String get smart => '智能排版';
+	/// zh: '统一下方，八向避让'
+	String get smart => '统一下方，八向避让';
 
 	/// zh: '下方优先'
 	String get below => '下方优先';
@@ -1716,7 +1759,7 @@ extension on Translations {
 			'editor.layout.scopeName.page' => '当前页',
 			'editor.layout.scopeName.book' => '全谱',
 			'editor.layout.preference' => '位置偏好',
-			'editor.layout.placement.smart' => '智能排版',
+			'editor.layout.placement.smart' => '统一下方，八向避让',
 			'editor.layout.placement.below' => '下方优先',
 			'editor.layout.placement.above' => '上方优先',
 			'editor.layout.placement.inside' => '内侧',
@@ -1732,7 +1775,7 @@ extension on Translations {
 			'editor.layout.offsetHint' => '0–12',
 			'editor.layout.allowShrink' => '允许缩小',
 			'editor.layout.allowFlip' => '允许换边',
-			'editor.layout.hint' => '目标字号留空时跟随谱线间距。锁定和人工定位的标注保留原位。',
+			'editor.layout.hint' => '智能排版先对齐每个谱表下方的数字，放不下时再向八个方向找空白。目标字号留空时跟随谱线间距。锁定和人工定位的标注保留原位。',
 			'editor.layout.conflict.layoutInk' => '原谱附近没有足够空白',
 			'editor.layout.conflict.layoutSpace' => '邻近标注或保护区占用空间',
 			'editor.layout.conflict.layoutLimit' => '页面边界或偏移限制内无解',
@@ -1743,6 +1786,12 @@ extension on Translations {
 			'editor.layout.unsaved' => ({required Object error}) => '未保存 · ${error}',
 			'editor.layout.done' => ({required Object pages, required Object placed, required Object conflicts, required Object protected}) => '已排版 ${pages} 页  ·  放置 ${placed}  ·  冲突 ${conflicts}  ·  保护 ${protected}',
 			'editor.layout.loadFailed' => ({required Object error}) => '无法读取排版参数 · ${error}',
+			'leftbar.navigation' => '导航',
+			'leftbar.home' => '首页',
+			'leftbar.open' => '打开乐谱',
+			'leftbar.current' => '当前乐谱',
+			'leftbar.collapse' => '收起侧边栏',
+			'leftbar.expand' => '展开侧边栏',
 			'library.heroTitle' => '打开一份乐谱',
 			'library.heroBody' => '支持 PDF、.duoscore 工程和 .bak 备份。修改自动保存到本机。',
 			'library.importing' => '正在导入…',
@@ -1751,6 +1800,10 @@ extension on Translations {
 			'library.recentError' => '无法读取本机工作区，请检查数据库版本和权限。',
 			'library.recentEmpty' => '暂无最近打开的乐谱',
 			'library.localCopy' => ({required Object id}) => '本机副本  ·  ${id}',
+			'library.eyebrow' => '本地离线乐谱工作台',
+			'library.recentSubtitle' => '从这里继续最近的乐谱',
+			'library.recentEmptyHint' => '打开 PDF 或工程后，会显示在这里，方便下次继续。',
+			'library.privacyNote' => '乐谱与修改只保存在本机 · 支持离线使用',
 			'logs.title' => 'DuoScore 运行日志',
 			'logs.short' => '运行日志',
 			'music.reviewAction' => '音高校对',
@@ -1938,7 +1991,7 @@ extension on Translations {
 			'recognition.partGap' => '缺失',
 			'recognition.keepOldBatch' => '当前仍保留旧批次。确认后切换到新结果。',
 			'recognition.adoptNewBatch' => '采用新批次',
-			'recognition.inspectHint' => '点击画布上的符头框查看来源与 ID。',
+			'recognition.inspectHint' => '紫框标出谱号。点击符头框查看来源与 ID。',
 			'recognition.pathDialogTitle' => '本机识别引擎',
 			'recognition.pathDialogInstructions' => '选择含 app 文件夹的 Audiveris 目录、含 bin 文件夹的 JDK 目录，以及已安装 PyMuPDF 的 Python。',
 			'recognition.audiverisDir' => 'Audiveris 目录',
@@ -1974,6 +2027,7 @@ extension on Translations {
 			'settings.languageZh' => '简体中文',
 			'settings.languageEn' => 'English',
 			'settings.openSettings' => '外观与语言',
+			'settings.localHint' => '偏好仅保存在本机',
 			_ => null,
 		};
 	}

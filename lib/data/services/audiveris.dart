@@ -135,7 +135,7 @@ class Audiveris implements PageEngine {
       'jdk': await digest(release),
       'adapter': await digest(adapter),
       'renderer': await digest(File(_script)),
-      'parser': 3,
+      'parser': 4,
     };
     identity = fingerprint(manifest);
     await work.create(recursive: true);
@@ -200,6 +200,7 @@ class Audiveris implements PageEngine {
       meta['rotation'],
     ]);
     final entries = <String, String>{};
+    final boxes = <String, List<List<double>>>{};
     final keys = <String>[];
     final result = await selectTemplate(meta, options, token, (face) async {
       final resource = _missing[face];
@@ -215,7 +216,12 @@ class Audiveris implements PageEngine {
       token.check();
       if (previous != null) {
         try {
-          final saved = parseNotes(previous, meta, hit: true);
+          final saved = parseNotes(
+            previous,
+            meta,
+            hit: true,
+            clefBoxes: boxes[face] = [],
+          );
           if (saved.effective == face) return saved;
         } on RecognitionFailure {
           // Re-run a corrupt candidate without touching any published batch.
@@ -264,7 +270,7 @@ class Audiveris implements PageEngine {
       }
       try {
         final text = await tsv.readAsString();
-        final trial = parseNotes(text, meta);
+        final trial = parseNotes(text, meta, clefBoxes: boxes[face] = []);
         if (trial.effective == face) entries[key] = text;
         return trial;
       } on FileSystemException {
@@ -273,6 +279,7 @@ class Audiveris implements PageEngine {
     }, progress: progress);
     token.check();
     result.addAll({
+      'clefBoxes': boxes[result['selected']] ?? [],
       'candidateKeys': keys,
       'early': options.early,
       'meta': meta,

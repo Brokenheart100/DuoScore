@@ -28,6 +28,20 @@
 
 实现落点：色板与主题在 [style.dart](../lib/ui/style.dart)；设置状态与持久化在 [app_settings.dart](../lib/app/app_settings.dart)；设置入口与对话框在 [settings.dart](../lib/ui/features/settings.dart)；应用根接线在 [duoscore.dart](../lib/app/duoscore.dart) 与 [main.dart](../lib/main.dart)；翻译目录与生成代码在 [lib/i18n](../lib/i18n)；新增测试在 `test/appearance_i18n_test.dart`。架构说明见[架构第 8 节](../architecture.md#theming)。
 
+## 后续更新：界面现代化刷新（2027-01-01）
+
+在保留上述主题、国际化与白纸边界的前提下，对主要界面做了视觉与交互层次刷新（同一会话内完成，未新增依赖或数据契约）：
+
+- 色板保留原有 `paper`/`surface`/`ink`/`muted`/`teal`/`line`/`mint`/`hero`/`canvas`/`page` 等全部取值，新增 `heroEnd`、`surfaceAlt`、`accent`、`accentSoft` 四个语义色，供首页与设置头部渐变、次级表面与暖色点缀使用；对比度测试覆盖新增组合（均 ≥ 4.5:1）。
+- `buildAppTheme` 补充圆角按钮、输入框、Chip、浮动 SnackBar、Tooltip、进度条、滚动条、对话框/弹出菜单/底部面板圆角与层级；`MaterialApp` 增加主题过渡动画，首页与阅读器切换使用淡入淡出。
+- 首页（`library.dart`）改为工作台主视觉：eyebrow 标签、渐变主卡片、环境光背景、键帽式快捷键提示、隐私说明与带图标的最近打开卡片列表（含数量徽标与箭头）。新增 `library.eyebrow`/`recentSubtitle`/`recentEmptyHint`/`privacyNote` 与 `settings.localHint` 的中英文键。
+- 阅读器（`reader.dart`）顶栏按缩放、适页/调试、编辑/工程、日志/设置、识别、打开分组；底栏改为翻页胶囊、缩放徽标、提示与保存状态胶囊；缩略图轨带选中态背景、纸面阴影与页码胶囊；编辑/识别侧栏增加 `_SidePanel` 描边与投影。`_Revision` 增加图标与胶囊样式，`AnnotationBar` 仍在 44px 高、带底边线的容器中。
+- 应用根（`duoscore.dart`）增加 `_ErrorBanner` 圆角浮动错误提示；`viewport.dart` 为纸面增加双层阴影（纸外仍为 `canvas` 渐变）。
+- 新增 `test/ui_refresh_test.dart`：首页中英文新文案、键帽与空状态；最近打开卡片列表可点击打开工作区；阅读器工具提示与翻页、`buildAppTheme` 亮度/扩展及 1280×720 至 200×100 响应式无异常。`test/appearance_i18n_test.dart` 扩展了新增色板字段、输入框/Chip/SnackBar/Tooltip/Progress 主题断言。
+- 回归修复（2027-01-01）：刷新时 `_SidePanel` 包装器遗漏了宽度约束，导致点击“识别乐谱”后识别面板以无界宽度布局并抛出 `RenderFlex … unbounded width constraints`。现已为 `_SidePanel` 增加 `width` 参数并在编辑/识别面板传入 `panel`；新增 `test/recognition_panel_test.dart` 使用真实内存工作区数据库与识别队列验证面板展开、收起及多尺寸无异常，并在真实 Release 窗口中复测打开面板、开始识别至任务完成（见[验收记录](../verification/appearance-i18n.md#ui-refresh-2027)）。
+
+已知边界：最近打开日期仍为 ISO 风格截断显示；首页窄于 700px 时隐藏右侧装饰插画与底部隐私说明，全部功能入口保留；阅读器窄于 1080px 时品牌只保留图标、窄于 900px 时识别/打开改为图标按钮、窄于 520px 时隐藏日志与设置入口（回首页可打开）；真实窗口验证见[外观与语言验收记录](../verification/appearance-i18n.md#ui-refresh-2027)。
+
 ## 后果与限制
 
 - 所有应用界面颜色必须通过 `context.colors` 或 `ColorScheme` 获取；`style.dart` 不再保留旧的顶层颜色常量，新增界面若绕过色板将在深色下失效。自绘页面内容使用固定色，新增时需明确区分“应用界面”与“白纸页面上的绘制”。

@@ -56,7 +56,7 @@
   "partGap": "缺失",
   "keepOldBatch": "当前仍保留旧批次。确认后切换到新结果。",
   "adoptNewBatch": "采用新批次",
-  "inspectHint": "点击画布上的符头框查看来源与 ID。",
+  "inspectHint": "紫框标出谱号。点击符头框查看来源与 ID。",
   "pathDialogTitle": "本机识别引擎",
   "pathDialogInstructions": "选择含 app 文件夹的 Audiveris 目录、含 bin 文件夹的 JDK 目录，以及已安装 PyMuPDF 的 Python。",
   "audiverisDir": "Audiveris 目录",

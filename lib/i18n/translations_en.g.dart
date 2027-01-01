@@ -41,6 +41,7 @@ class TranslationsEn with BaseTranslations<AppLocale, Translations> implements T
 	@override late final _Translations$app$en app = _Translations$app$en._(_root);
 	@override late final _Translations$common$en common = _Translations$common$en._(_root);
 	@override late final _Translations$editor$en editor = _Translations$editor$en._(_root);
+	@override late final _Translations$leftbar$en leftbar = _Translations$leftbar$en._(_root);
 	@override late final _Translations$library$en library = _Translations$library$en._(_root);
 	@override late final _Translations$logs$en logs = _Translations$logs$en._(_root);
 	@override late final _Translations$music$en music = _Translations$music$en._(_root);
@@ -107,6 +108,21 @@ class _Translations$editor$en implements Translations$editor$zh {
 	@override late final _Translations$editor$layout$en layout = _Translations$editor$layout$en._(_root);
 }
 
+// Path: leftbar
+class _Translations$leftbar$en implements Translations$leftbar$zh {
+	_Translations$leftbar$en._(this._root);
+
+	final TranslationsEn _root; // ignore: unused_field
+
+	// Translations
+	@override String get navigation => 'Navigation';
+	@override String get home => 'Home';
+	@override String get open => 'Open file';
+	@override String get current => 'Current score';
+	@override String get collapse => 'Collapse sidebar';
+	@override String get expand => 'Expand sidebar';
+}
+
 // Path: library
 class _Translations$library$en implements Translations$library$zh {
 	_Translations$library$en._(this._root);
@@ -122,6 +138,10 @@ class _Translations$library$en implements Translations$library$zh {
 	@override String get recentError => 'Cannot read local workspaces. Check the database version and permissions.';
 	@override String get recentEmpty => 'No recently opened scores';
 	@override String localCopy({required Object id}) => 'Local copy  ·  ${id}';
+	@override String get eyebrow => 'Local offline sheet music studio';
+	@override String get recentSubtitle => 'Pick up where you left off';
+	@override String get recentEmptyHint => 'Scores you open will appear here so you can continue next time.';
+	@override String get privacyNote => 'Scores and edits stay on this device · Works offline';
 }
 
 // Path: logs
@@ -323,7 +343,7 @@ class _Translations$recognition$en implements Translations$recognition$zh {
 	@override String get partGap => 'Gap';
 	@override String get keepOldBatch => 'The old batch is still active. Confirm to switch to the new result.';
 	@override String get adoptNewBatch => 'Use new batch';
-	@override String get inspectHint => 'Click a notehead box on the canvas to view its source and ID.';
+	@override String get inspectHint => 'Purple boxes mark clefs. Click a notehead box to view its source and ID.';
 	@override String get pathDialogTitle => 'Local recognition engine';
 	@override String get pathDialogInstructions => 'Choose the Audiveris folder containing app, the JDK folder containing bin, and the Python executable with PyMuPDF installed.';
 	@override String get audiverisDir => 'Audiveris folder';
@@ -361,6 +381,7 @@ class _Translations$settings$en implements Translations$settings$zh {
 	@override String get languageZh => '简体中文';
 	@override String get languageEn => 'English';
 	@override String get openSettings => 'Appearance & language';
+	@override String get localHint => 'Preferences stay on this device';
 }
 
 // Path: app.filePicker
@@ -567,7 +588,7 @@ class _Translations$editor$layout$en implements Translations$editor$layout$zh {
 	@override String get offsetHint => '0–12';
 	@override String get allowShrink => 'Allow shrinking';
 	@override String get allowFlip => 'Allow flipping side';
-	@override String get hint => 'Leave the target size empty to follow staff spacing. Locked and manually positioned marks keep their position.';
+	@override String get hint => 'Smart layout aligns digits below each staff, then tries eight directions for blocked marks. Leave the target size blank to follow staff spacing. Locked and manually positioned marks stay in place.';
 	@override late final _Translations$editor$layout$conflict$en conflict = _Translations$editor$layout$conflict$en._(_root);
 	@override String get invalidOptions => 'Check the minimum size, safe distance, and horizontal offset.';
 	@override String get prepare => 'Preparing layout…';
@@ -722,7 +743,7 @@ class _Translations$editor$layout$placement$en implements Translations$editor$la
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
-	@override String get smart => 'Smart layout';
+	@override String get smart => 'Align below, then search 8 directions';
 	@override String get below => 'Below first';
 	@override String get above => 'Above first';
 	@override String get inside => 'Inside';
@@ -896,7 +917,7 @@ extension on TranslationsEn {
 			'editor.layout.scopeName.page' => 'Current page',
 			'editor.layout.scopeName.book' => 'Whole score',
 			'editor.layout.preference' => 'Placement preference',
-			'editor.layout.placement.smart' => 'Smart layout',
+			'editor.layout.placement.smart' => 'Align below, then search 8 directions',
 			'editor.layout.placement.below' => 'Below first',
 			'editor.layout.placement.above' => 'Above first',
 			'editor.layout.placement.inside' => 'Inside',
@@ -912,7 +933,7 @@ extension on TranslationsEn {
 			'editor.layout.offsetHint' => '0–12',
 			'editor.layout.allowShrink' => 'Allow shrinking',
 			'editor.layout.allowFlip' => 'Allow flipping side',
-			'editor.layout.hint' => 'Leave the target size empty to follow staff spacing. Locked and manually positioned marks keep their position.',
+			'editor.layout.hint' => 'Smart layout aligns digits below each staff, then tries eight directions for blocked marks. Leave the target size blank to follow staff spacing. Locked and manually positioned marks stay in place.',
 			'editor.layout.conflict.layoutInk' => 'Not enough blank space around the original score',
 			'editor.layout.conflict.layoutSpace' => 'Occupied by nearby marks or protected areas',
 			'editor.layout.conflict.layoutLimit' => 'No solution within the page bounds or offset limit',
@@ -923,6 +944,12 @@ extension on TranslationsEn {
 			'editor.layout.unsaved' => ({required Object error}) => 'Not saved · ${error}',
 			'editor.layout.done' => ({required Object pages, required Object placed, required Object conflicts, required Object protected}) => 'Pages laid out: ${pages}  ·  placed: ${placed}  ·  conflicts: ${conflicts}  ·  protected: ${protected}',
 			'editor.layout.loadFailed' => ({required Object error}) => 'Could not read layout settings · ${error}',
+			'leftbar.navigation' => 'Navigation',
+			'leftbar.home' => 'Home',
+			'leftbar.open' => 'Open file',
+			'leftbar.current' => 'Current score',
+			'leftbar.collapse' => 'Collapse sidebar',
+			'leftbar.expand' => 'Expand sidebar',
 			'library.heroTitle' => 'Open a score',
 			'library.heroBody' => 'Supports PDF, .duoscore projects, and .bak backups. Changes are saved locally as you work.',
 			'library.importing' => 'Importing…',
@@ -931,6 +958,10 @@ extension on TranslationsEn {
 			'library.recentError' => 'Cannot read local workspaces. Check the database version and permissions.',
 			'library.recentEmpty' => 'No recently opened scores',
 			'library.localCopy' => ({required Object id}) => 'Local copy  ·  ${id}',
+			'library.eyebrow' => 'Local offline sheet music studio',
+			'library.recentSubtitle' => 'Pick up where you left off',
+			'library.recentEmptyHint' => 'Scores you open will appear here so you can continue next time.',
+			'library.privacyNote' => 'Scores and edits stay on this device · Works offline',
 			'logs.title' => 'DuoScore Logs',
 			'logs.short' => 'Logs',
 			'music.reviewAction' => 'Pitch review',
@@ -1118,7 +1149,7 @@ extension on TranslationsEn {
 			'recognition.partGap' => 'Gap',
 			'recognition.keepOldBatch' => 'The old batch is still active. Confirm to switch to the new result.',
 			'recognition.adoptNewBatch' => 'Use new batch',
-			'recognition.inspectHint' => 'Click a notehead box on the canvas to view its source and ID.',
+			'recognition.inspectHint' => 'Purple boxes mark clefs. Click a notehead box to view its source and ID.',
 			'recognition.pathDialogTitle' => 'Local recognition engine',
 			'recognition.pathDialogInstructions' => 'Choose the Audiveris folder containing app, the JDK folder containing bin, and the Python executable with PyMuPDF installed.',
 			'recognition.audiverisDir' => 'Audiveris folder',
@@ -1154,6 +1185,7 @@ extension on TranslationsEn {
 			'settings.languageZh' => '简体中文',
 			'settings.languageEn' => 'English',
 			'settings.openSettings' => 'Appearance & language',
+			'settings.localHint' => 'Preferences stay on this device',
 			_ => null,
 		};
 	}

@@ -98,7 +98,8 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:6px;borde
                         '<table><tr><th>符头 ID</th><th>方向</th><th>评分</th>'
                         '<th>碰原稿</th><th>碰标注</th><th>几何限制</th><th>未解原因</th></tr>')
             for t in read(folder / (run + '.json'))['trace']:
-                direction = {'below': '下方', 'above': '上方'}.get(t['side'], '待处理')
+                direction = {'below': '下方', 'above': '上方', 'left': '左', 'right': '右',
+                             'aboveLeft': '左上', 'aboveRight': '右上', 'belowLeft': '左下', 'belowRight': '右下'}.get(t['side'], '待处理')
                 score = '-' if t['score'] is None else round(t['score'], 3)
                 cells = (', '.join(t['ids']), direction, score, t['ink'],
                          t['occupied'], t['limits'], t['problem'] or '—')

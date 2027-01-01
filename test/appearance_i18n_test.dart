@@ -87,6 +87,15 @@ void main() {
       _expectContrast('$name onDanger/danger', p.onDanger, p.danger);
       _expectContrast('$name ink/mint', p.ink, p.mint);
       _expectContrast('$name ink/hero', p.ink, p.hero);
+      _expectContrast('$name ink/heroEnd', p.ink, p.heroEnd);
+      _expectContrast('$name muted/heroEnd', p.muted, p.heroEnd);
+      _expectContrast('$name teal/heroEnd', p.teal, p.heroEnd);
+      _expectContrast('$name ink/surfaceAlt', p.ink, p.surfaceAlt);
+      _expectContrast('$name muted/surfaceAlt', p.muted, p.surfaceAlt);
+      _expectContrast('$name teal/surfaceAlt', p.teal, p.surfaceAlt);
+      _expectContrast('$name accent/paper', p.accent, p.paper);
+      _expectContrast('$name accent/surface', p.accent, p.surface);
+      _expectContrast('$name ink/accentSoft', p.ink, p.accentSoft);
       expect(p.page, Colors.white);
     }
   });
@@ -107,6 +116,27 @@ void main() {
     expect(light.dividerColor, AppPalette.light.line);
     expect(dark.dividerColor, AppPalette.dark.line);
     expect(dark.dialogTheme.backgroundColor, AppPalette.dark.surface);
+    expect(light.dialogTheme.backgroundColor, AppPalette.light.surface);
+    for (final (name, theme, p) in [
+      ('light', light, AppPalette.light),
+      ('dark', dark, AppPalette.dark),
+    ]) {
+      expect(theme.colorScheme.secondaryContainer, p.mint, reason: name);
+      expect(theme.colorScheme.onSecondaryContainer, p.ink, reason: name);
+      expect(theme.inputDecorationTheme.fillColor, p.paper, reason: name);
+      expect(theme.chipTheme.selectedColor, p.mint, reason: name);
+      expect(theme.chipTheme.backgroundColor, p.paper, reason: name);
+      expect(theme.snackBarTheme.behavior, SnackBarBehavior.floating);
+      expect(theme.tooltipTheme.decoration, isA<BoxDecoration>());
+      expect(theme.tooltipTheme.textStyle?.color, p.paper, reason: name);
+      expect(theme.dialogTheme.shape, isA<RoundedRectangleBorder>());
+      expect(theme.progressIndicatorTheme.color, p.teal, reason: name);
+      final extension = theme.extension<AppPalette>()!;
+      expect(extension.heroEnd, p.heroEnd);
+      expect(extension.accentSoft, p.accentSoft);
+      expect(extension.surfaceAlt, p.surfaceAlt);
+      expect(extension.accent, p.accent);
+    }
   });
 
   test('preferences are parsed, validated and persisted', () async {

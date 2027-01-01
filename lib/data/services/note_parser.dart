@@ -7,7 +7,12 @@ const columns =
 const _events = '$columns clefId keyId tieFrom';
 const _timeline = '$_events clefX visualClef visualX onset';
 
-Candidate parseNotes(String text, Json meta, {bool hit = false}) {
+Candidate parseNotes(
+  String text,
+  Json meta, {
+  bool hit = false,
+  List<List<double>>? clefBoxes,
+}) {
   const invalid = RecognitionFailure('output', '引擎结果损坏、字段缺失或符头坐标无效');
   try {
     final lines = const LineSplitter().convert(text);
@@ -17,7 +22,7 @@ Candidate parseNotes(String text, Json meta, {bool hit = false}) {
         first.last != '1' ||
         !families.contains(first.first) ||
         (header != columns && header != _events && header != _timeline) ||
-        lines.last != 'END\t${lines.length - 3}') {
+        !lines.last.startsWith('END\t')) {
       throw invalid;
     }
     final keys = header.split(' ');
@@ -27,6 +32,25 @@ Candidate parseNotes(String text, Json meta, {bool hit = false}) {
     final pixels = meta['pixels'] as List;
     for (final line in lines.skip(2).take(lines.length - 3)) {
       final fields = line.split('\t');
+      if (fields.first == 'CLEF') {
+        final [x, y, w, h] = fields.skip(1).map(int.parse).toList();
+        if (header != _timeline ||
+            x < 0 ||
+            y < 0 ||
+            w <= 0 ||
+            h <= 0 ||
+            x + w > pixels[0] ||
+            y + h > pixels[1]) {
+          throw invalid;
+        }
+        clefBoxes?.add([
+          (x + meta['origin'][0]) / scale,
+          (y + meta['origin'][1]) / scale,
+          w / scale,
+          h / scale,
+        ]);
+        continue;
+      }
       if (fields.length != keys.length) throw invalid;
       final n = Map<String, dynamic>.fromIterables(keys, fields);
       for (final key in const [
@@ -113,6 +137,7 @@ Candidate parseNotes(String text, Json meta, {bool hit = false}) {
       _clefEvidence(n, meta, scale);
       notes.add(n);
     }
+    if (lines.last != 'END\t${notes.length}') throw invalid;
     if (notes.isEmpty) throw const RecognitionFailure('empty', '未检出符头');
     return (notes: notes, effective: first.first, hit: hit);
   } on RecognitionFailure {

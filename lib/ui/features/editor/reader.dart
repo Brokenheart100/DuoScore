@@ -164,10 +164,14 @@ class _ReaderState extends ConsumerState<Reader> {
       tooltip: tip,
       icon: Icon(icon, size: 20),
       onPressed: action,
+      visualDensity: VisualDensity.compact,
       style: IconButton.styleFrom(
         foregroundColor: selected ? p.teal : p.ink,
         backgroundColor: selected ? p.mint : null,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+        disabledForegroundColor: p.muted.withValues(alpha: .38),
+        minimumSize: const Size(36, 36),
+        padding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
       ),
     );
   }
@@ -363,17 +367,18 @@ class _ReaderState extends ConsumerState<Reader> {
         child: LayoutBuilder(
           builder: (context, box) {
             final wide = box.maxWidth >= 900;
+            final roomy = box.maxWidth >= 1080;
             final panel = recognition || editing
                 ? min(322.0, box.maxWidth * .72)
                 : 0.0;
             final show =
                 (sidebar ?? box.maxWidth >= 720) && box.maxWidth - panel >= 520;
-            const top = 62.0, bottom = 32.0;
-            final rail = show ? min(160.0, box.maxWidth * .36) : 0.0;
+            const top = 58.0, bottom = 36.0;
+            final rail = show ? min(172.0, box.maxWidth * .36) : 0.0;
             final showBar = enabled && box.maxHeight >= 200;
             final height = max(
               0.0,
-              box.maxHeight - top - bottom - (showBar ? 42 : 0),
+              box.maxHeight - top - bottom - (showBar ? 44 : 0),
             );
             c.layout(Size(box.maxWidth - rail - panel, height));
             if (box.maxHeight < 130 || box.maxWidth < 280) {
@@ -386,61 +391,78 @@ class _ReaderState extends ConsumerState<Reader> {
                 final tools = Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    button(
-                      Icons.remove_rounded,
-                      t.reader.zoomOut,
-                      () => c.scale(c.zoom / 1.25),
-                    ),
-                    PopupMenuButton<int>(
-                      tooltip: t.reader.zoomLevel,
-                      onSelected: (v) => c.scale(v / 100),
-                      itemBuilder: (_) => [
-                        for (final i in [
-                          25,
-                          50,
-                          75,
-                          100,
-                          125,
-                          150,
-                          200,
-                          300,
-                          500,
-                        ])
-                          PopupMenuItem(value: i, child: Text('$i%')),
-                      ],
-                      child: SizedBox(
-                        width: 62,
-                        height: 38,
-                        child: Center(
-                          child: Text(
-                            percent,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                    _ToolGroup(
+                      children: [
+                        button(
+                          Icons.remove_rounded,
+                          t.reader.zoomOut,
+                          () => c.scale(c.zoom / 1.25),
+                        ),
+                        PopupMenuButton<int>(
+                          tooltip: t.reader.zoomLevel,
+                          padding: EdgeInsets.zero,
+                          onSelected: (v) => c.scale(v / 100),
+                          itemBuilder: (_) => [
+                            for (final i in [
+                              25,
+                              50,
+                              75,
+                              100,
+                              125,
+                              150,
+                              200,
+                              300,
+                              500,
+                            ])
+                              PopupMenuItem(value: i, child: Text('$i%')),
+                          ],
+                          child: SizedBox(
+                            width: 56,
+                            height: 36,
+                            child: Center(
+                              child: Text(
+                                percent,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  color: p.ink,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        button(
+                          Icons.add_rounded,
+                          t.reader.zoomIn,
+                          () => c.scale(c.zoom * 1.25),
+                        ),
+                      ],
                     ),
-                    button(
-                      Icons.add_rounded,
-                      t.reader.zoomIn,
-                      () => c.scale(c.zoom * 1.25),
-                    ),
-                    button(
-                      Icons.fit_screen_outlined,
-                      t.reader.fitPage,
-                      () => c.fit(FitMode.page),
-                      c.mode == FitMode.page,
-                    ),
-                    button(
-                      Icons.swap_horiz_rounded,
-                      t.reader.fitWidth,
-                      () => c.fit(FitMode.width),
-                      c.mode == FitMode.width,
-                    ),
-                    button(
-                      Icons.gps_fixed_rounded,
-                      t.reader.debugLocator,
-                      c.toggle,
-                      c.debug,
+                    const SizedBox(width: 8),
+                    _ToolGroup(
+                      children: [
+                        button(
+                          Icons.fit_screen_outlined,
+                          t.reader.fitPage,
+                          () => c.fit(FitMode.page),
+                          c.mode == FitMode.page,
+                        ),
+                        button(
+                          Icons.swap_horiz_rounded,
+                          t.reader.fitWidth,
+                          () => c.fit(FitMode.width),
+                          c.mode == FitMode.width,
+                        ),
+                        button(
+                          Icons.gps_fixed_rounded,
+                          t.reader.debugLocator,
+                          c.toggle,
+                          c.debug,
+                        ),
+                      ],
                     ),
                   ],
                 );
@@ -450,8 +472,19 @@ class _ReaderState extends ConsumerState<Reader> {
                       height: top,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       decoration: BoxDecoration(
-                        color: p.surface,
-                        border: Border(bottom: BorderSide(color: p.line)),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            p.surface,
+                            Color.lerp(p.surface, p.paper, .55)!,
+                          ],
+                        ),
+                        border: Border(
+                          bottom: BorderSide(
+                            color: p.line.withValues(alpha: .8),
+                          ),
+                        ),
                       ),
                       child: Row(
                         children: [
@@ -459,10 +492,17 @@ class _ReaderState extends ConsumerState<Reader> {
                             message: t.reader.recent,
                             child: InkWell(
                               onTap: widget.onHome,
-                              child: Brand(compact: !wide),
+                              borderRadius: BorderRadius.circular(10),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                  vertical: 4,
+                                ),
+                                child: Brand(compact: !roomy),
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
                           button(
                             Icons.view_sidebar_outlined,
                             t.reader.thumbnails,
@@ -474,10 +514,10 @@ class _ReaderState extends ConsumerState<Reader> {
                           ),
                           if (wide) ...[
                             VerticalDivider(
-                              indent: 18,
-                              endIndent: 18,
-                              width: 30,
-                              color: p.line,
+                              indent: 16,
+                              endIndent: 16,
+                              width: 22,
+                              color: p.line.withValues(alpha: .8),
                             ),
                           ],
                           Expanded(
@@ -489,13 +529,21 @@ class _ReaderState extends ConsumerState<Reader> {
                                 : Row(
                                     children: [
                                       Expanded(
-                                        child: Text(
-                                          score.name,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: p.ink,
-                                            fontWeight: FontWeight.w600,
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(
+                                            left: 10,
+                                            right: 8,
+                                          ),
+                                          child: Text(
+                                            score.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: p.ink,
+                                              fontSize: 14.5,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: -.1,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -513,43 +561,79 @@ class _ReaderState extends ConsumerState<Reader> {
                           if (files)
                             ProjectMenu(run: writing ? null : runFileAction),
                           if (box.maxWidth >= 520) ...[
+                            const SizedBox(width: 2),
                             const LogButton(),
                             const AppSettingsButton(),
                           ],
-                          if (enabled && wide)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 8),
-                              child: FilledButton.tonalIcon(
+                          if (enabled) ...[
+                            const SizedBox(width: 6),
+                            if (wide)
+                              FilledButton.tonalIcon(
                                 onPressed: toggleRecognition,
-                                icon: Icon(
-                                  running
-                                      ? Icons.hourglass_top_rounded
-                                      : Icons.graphic_eq_rounded,
-                                  size: 18,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: p.mint,
+                                  foregroundColor: p.teal,
+                                  minimumSize: const Size(0, 38),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  textStyle: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
+                                icon: running
+                                    ? SizedBox.square(
+                                        dimension: 15,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: p.teal,
+                                        ),
+                                      )
+                                    : Icon(Icons.graphic_eq_rounded, size: 18),
                                 label: Text(
                                   running
                                       ? t.reader.recognizing
                                       : t.reader.recognize,
                                 ),
+                              )
+                            else
+                              button(
+                                running
+                                    ? Icons.hourglass_top_rounded
+                                    : Icons.graphic_eq_rounded,
+                                t.reader.recognize,
+                                toggleRecognition,
+                                recognition || running,
                               ),
-                            )
-                          else if (enabled)
-                            button(
-                              running
-                                  ? Icons.hourglass_top_rounded
-                                  : Icons.graphic_eq_rounded,
-                              t.reader.recognize,
-                              toggleRecognition,
-                              recognition || running,
-                            ),
-                          const SizedBox(width: 10),
+                          ],
+                          const SizedBox(width: 8),
                           if (wide)
                             FilledButton.icon(
                               onPressed: widget.onOpen,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: p.teal,
+                                foregroundColor: p.onTeal,
+                                minimumSize: const Size(0, 38),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 15,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                                textStyle: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                elevation: 1,
+                                shadowColor: p.teal.withValues(alpha: .3),
+                              ),
                               icon: const Icon(
                                 Icons.folder_open_rounded,
-                                size: 19,
+                                size: 18,
                               ),
                               label: Text(t.common.open),
                             )
@@ -563,8 +647,16 @@ class _ReaderState extends ConsumerState<Reader> {
                       ),
                     ),
                     if (showBar)
-                      SizedBox(
-                        height: 42,
+                      Container(
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: p.paper,
+                          border: Border(
+                            bottom: BorderSide(
+                              color: p.line.withValues(alpha: .75),
+                            ),
+                          ),
+                        ),
                         child: AnnotationBar(
                           configure: sheet?.job == null || all.isEmpty
                               ? null
@@ -629,86 +721,196 @@ class _ReaderState extends ConsumerState<Reader> {
                       child: Row(
                         children: [
                           if (show)
-                            SizedBox(
+                            Container(
                               width: rail,
+                              decoration: BoxDecoration(
+                                color: p.surface.withValues(alpha: .55),
+                                border: Border(
+                                  right: BorderSide(
+                                    color: p.line.withValues(alpha: .7),
+                                  ),
+                                ),
+                              ),
                               child: Column(
                                 children: [
                                   if (height > 125)
-                                    SizedBox(
-                                      height: 46,
-                                      child: Center(
-                                        child: Text(
-                                          t.reader.pageCount(count: count),
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            color: p.muted,
-                                            fontSize: 13,
+                                    if (height > 125)
+                                      SizedBox(
+                                        height: 44,
+                                        child: Center(
+                                          child: Text(
+                                            t.reader.pageCount(count: count),
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              color: p.muted,
+                                              fontSize: 11.5,
+                                              letterSpacing: .4,
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
                                   Expanded(
                                     child: ListView.builder(
                                       controller: scroll,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 4,
+                                      ),
                                       itemCount: count,
                                       itemExtent: extent,
                                       itemBuilder: (context, i) {
                                         final g = score.pages[i];
                                         final selected = index == i;
+                                        final dark =
+                                            Theme.of(context).brightness ==
+                                            Brightness.dark;
                                         return InkWell(
                                           onTap: () => turn(i),
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
                                           child: Column(
                                             children: [
                                               SizedBox(
                                                 height: 136,
                                                 child: Center(
-                                                  child: Container(
+                                                  child: AnimatedContainer(
+                                                    duration: const Duration(
+                                                      milliseconds: 180,
+                                                    ),
+                                                    curve: Curves.easeOut,
                                                     decoration: BoxDecoration(
-                                                      color: p.surface,
+                                                      color: selected
+                                                          ? p.mint
+                                                          : Colors.transparent,
                                                       borderRadius:
                                                           BorderRadius.circular(
-                                                            4,
+                                                            12,
                                                           ),
-                                                      border: Border.all(
-                                                        color: selected
-                                                            ? p.teal
-                                                            : p.line,
-                                                        width: selected ? 2 : 1,
-                                                      ),
+                                                      boxShadow: selected
+                                                          ? [
+                                                              BoxShadow(
+                                                                color: p.teal
+                                                                    .withValues(
+                                                                      alpha:
+                                                                          .24,
+                                                                    ),
+                                                                blurRadius: 16,
+                                                                offset:
+                                                                    const Offset(
+                                                                      0,
+                                                                      4,
+                                                                    ),
+                                                              ),
+                                                            ]
+                                                          : null,
                                                     ),
                                                     padding:
-                                                        const EdgeInsets.all(3),
-                                                    child: SizedBox.fromSize(
-                                                      size: applyBoxFit(
-                                                        BoxFit.contain,
-                                                        Size(g.width, g.height),
-                                                        Size(rail * .66, 122),
-                                                      ).destination,
-                                                      child: PageRaster(
-                                                        source: source,
-                                                        index: i,
-                                                        pixels: (112 * dpr)
-                                                            .ceil(),
-                                                        log: ref.read(
-                                                          logProvider,
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 12,
+                                                          vertical: 10,
                                                         ),
+                                                    child: Center(
+                                                      child: Container(
+                                                        decoration: BoxDecoration(
+                                                          color: p.page,
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                5,
+                                                              ),
+                                                          border: Border.all(
+                                                            color: selected
+                                                                ? p.teal
+                                                                : p.line,
+                                                            width: selected
+                                                                ? 2
+                                                                : 1,
+                                                          ),
+                                                          boxShadow: [
+                                                            BoxShadow(
+                                                              color: Colors
+                                                                  .black
+                                                                  .withValues(
+                                                                    alpha: dark
+                                                                        ? .4
+                                                                        : .14,
+                                                                  ),
+                                                              blurRadius: 8,
+                                                              offset:
+                                                                  const Offset(
+                                                                    0,
+                                                                    3,
+                                                                  ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                        padding:
+                                                            const EdgeInsets.all(
+                                                              2,
+                                                            ),
+                                                        child:
+                                                            SizedBox.fromSize(
+                                                              size: applyBoxFit(
+                                                                BoxFit.contain,
+                                                                Size(
+                                                                  g.width,
+                                                                  g.height,
+                                                                ),
+                                                                Size(
+                                                                  rail * .58,
+                                                                  106,
+                                                                ),
+                                                              ).destination,
+                                                              child: PageRaster(
+                                                                source: source,
+                                                                index: i,
+                                                                pixels:
+                                                                    (112 * dpr)
+                                                                        .ceil(),
+                                                                log: ref.read(
+                                                                  logProvider,
+                                                                ),
+                                                              ),
+                                                            ),
                                                       ),
                                                     ),
                                                   ),
                                                 ),
                                               ),
-                                              Text(
-                                                '${i + 1}',
-                                                style: TextStyle(
+                                              const SizedBox(height: 2),
+                                              AnimatedContainer(
+                                                duration: const Duration(
+                                                  milliseconds: 180,
+                                                ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 9,
+                                                      vertical: 2,
+                                                    ),
+                                                decoration: BoxDecoration(
                                                   color: selected
                                                       ? p.teal
-                                                      : p.muted,
-                                                  fontSize: 13,
-                                                  fontWeight: selected
-                                                      ? FontWeight.bold
-                                                      : null,
+                                                      : Colors.transparent,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        999,
+                                                      ),
+                                                ),
+                                                child: Text(
+                                                  '${i + 1}',
+                                                  style: TextStyle(
+                                                    color: selected
+                                                        ? p.onTeal
+                                                        : p.muted,
+                                                    fontSize: 11.5,
+                                                    fontWeight: selected
+                                                        ? FontWeight.w700
+                                                        : FontWeight.w500,
+                                                    fontFamily: 'Segoe UI',
+                                                    height: 1.35,
+                                                  ),
                                                 ),
                                               ),
+                                              const SizedBox(height: 6),
                                             ],
                                           ),
                                         );
@@ -719,8 +921,17 @@ class _ReaderState extends ConsumerState<Reader> {
                               ),
                             ),
                           Expanded(
-                            child: ColoredBox(
-                              color: p.canvas,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: RadialGradient(
+                                  center: Alignment.center,
+                                  radius: .9,
+                                  colors: [
+                                    Color.lerp(p.canvas, p.surface, .5)!,
+                                    p.canvas,
+                                  ],
+                                ),
+                              ),
                               child: AnnotationLayer(
                                 view: c.view,
                                 marks: annotations.preview(visible),
@@ -817,7 +1028,7 @@ class _ReaderState extends ConsumerState<Reader> {
                             ),
                           ),
                           if (editing)
-                            SizedBox(
+                            _SidePanel(
                               width: panel,
                               child: EditPanel(
                                 page: pageKey,
@@ -830,7 +1041,7 @@ class _ReaderState extends ConsumerState<Reader> {
                               ),
                             ),
                           if (recognition)
-                            SizedBox(
+                            _SidePanel(
                               width: panel,
                               child: RecognitionPanel(
                                 score: score,
@@ -845,28 +1056,70 @@ class _ReaderState extends ConsumerState<Reader> {
                     ),
                     Container(
                       height: bottom,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      color: p.surface,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: p.surface,
+                        border: Border(
+                          top: BorderSide(color: p.line.withValues(alpha: .8)),
+                        ),
+                      ),
                       child: Row(
                         children: [
-                          button(
-                            Icons.chevron_left,
-                            t.reader.previousPage,
-                            index == 0 ? null : () => turn(index - 1),
-                          ),
-                          Text(
-                            '${index + 1} / $count',
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                          button(
-                            Icons.chevron_right,
-                            t.reader.nextPage,
-                            index + 1 == count ? null : () => turn(index + 1),
+                          _ToolGroup(
+                            children: [
+                              button(
+                                Icons.chevron_left_rounded,
+                                t.reader.previousPage,
+                                index == 0 ? null : () => turn(index - 1),
+                              ),
+                              SizedBox(
+                                width: 58,
+                                child: Center(
+                                  child: Text(
+                                    '${index + 1} / $count',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: p.ink,
+                                      fontFamily: 'Segoe UI',
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              button(
+                                Icons.chevron_right_rounded,
+                                t.reader.nextPage,
+                                index + 1 == count
+                                    ? null
+                                    : () => turn(index + 1),
+                              ),
+                            ],
                           ),
                           const SizedBox(width: 10),
-                          Text(
-                            percent,
-                            style: TextStyle(fontSize: 12, color: p.muted),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: p.mint,
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: Text(
+                              percent,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: p.teal,
+                                fontFamily: 'Segoe UI',
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -899,6 +1152,55 @@ class _ReaderState extends ConsumerState<Reader> {
   }
 }
 
+/// A rounded, low-contrast container that groups related toolbar buttons.
+class _ToolGroup extends StatelessWidget {
+  const _ToolGroup({required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) {
+    final p = context.colors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: dark
+            ? p.paper.withValues(alpha: .55)
+            : p.paper.withValues(alpha: .9),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: p.line.withValues(alpha: .75)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: children),
+    );
+  }
+}
+
+/// Gives side panels a subtle lift and a rounded, inset edge.
+/// Gives side panels a fixed width, a subtle lift and a rounded, inset edge.
+class _SidePanel extends StatelessWidget {
+  const _SidePanel({required this.width, required this.child});
+  final double width;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final p = context.colors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: width,
+      decoration: BoxDecoration(
+        border: Border(left: BorderSide(color: p.line.withValues(alpha: .8))),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? .3 : .08),
+            blurRadius: 18,
+            offset: const Offset(-6, 0),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
 class _Revision extends ConsumerWidget {
   const _Revision({required this.id});
   final String id;
@@ -911,18 +1213,35 @@ class _Revision extends ConsumerWidget {
         .when(
           data: (rev) => Tooltip(
             message: t.reader.revisionTooltip(id: id, rev: rev),
-            child: Row(
-              children: [
-                Icon(Icons.check_circle_outline, size: 15, color: p.teal),
-                const SizedBox(width: 5),
-                Text(
-                  ref.watch(archiveStateProvider(id)).value == true
-                      ? t.reader.archived
-                      : t.reader.unarchived,
-                  style: TextStyle(fontSize: 12, color: p.teal),
-                ),
-                const SizedBox(width: 8),
-              ],
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: p.mint,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    ref.watch(archiveStateProvider(id)).value == true
+                        ? Icons.cloud_done_outlined
+                        : Icons.save_outlined,
+                    size: 14,
+                    color: p.teal,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    ref.watch(archiveStateProvider(id)).value == true
+                        ? t.reader.archived
+                        : t.reader.unarchived,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: p.teal,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           error: (_, _) => Text(t.reader.stateUnavailable),

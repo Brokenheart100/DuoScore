@@ -56,7 +56,7 @@
   "partGap": "Gap",
   "keepOldBatch": "The old batch is still active. Confirm to switch to the new result.",
   "adoptNewBatch": "Use new batch",
-  "inspectHint": "Click a notehead box on the canvas to view its source and ID.",
+  "inspectHint": "Purple boxes mark clefs. Click a notehead box to view its source and ID.",
   "pathDialogTitle": "Local recognition engine",
   "pathDialogInstructions": "Choose the Audiveris folder containing app, the JDK folder containing bin, and the Python executable with PyMuPDF installed.",
   "audiverisDir": "Audiveris folder",

@@ -6,5 +6,9 @@
   "recentTitle": "最近打开",
   "recentError": "无法读取本机工作区，请检查数据库版本和权限。",
   "recentEmpty": "暂无最近打开的乐谱",
-  "localCopy": "本机副本  ·  $id"
+  "localCopy": "本机副本  ·  $id",
+  "eyebrow": "本地离线乐谱工作台",
+  "recentSubtitle": "从这里继续最近的乐谱",
+  "recentEmptyHint": "打开 PDF 或工程后，会显示在这里，方便下次继续。",
+  "privacyNote": "乐谱与修改只保存在本机 · 支持离线使用"
 }

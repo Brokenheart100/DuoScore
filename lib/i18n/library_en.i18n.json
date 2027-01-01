@@ -6,5 +6,9 @@
   "recentTitle": "Recently opened",
   "recentError": "Cannot read local workspaces. Check the database version and permissions.",
   "recentEmpty": "No recently opened scores",
-  "localCopy": "Local copy  ·  $id"
+  "localCopy": "Local copy  ·  $id",
+  "eyebrow": "Local offline sheet music studio",
+  "recentSubtitle": "Pick up where you left off",
+  "recentEmptyHint": "Scores you open will appear here so you can continue next time.",
+  "privacyNote": "Scores and edits stay on this device · Works offline"
 }

@@ -19,11 +19,17 @@ final statusesProvider = StreamProvider.autoDispose
     .family<List<RecognitionStatus>, String>(
       (ref, id) => ref.watch(queueProvider)!.store.statuses(id),
     );
-final headsProvider = FutureProvider.autoDispose
-    .family<List<Json>, (String, int, String)>(
-      (ref, key) =>
-          ref.watch(queueProvider)!.store.heads(key.$1, key.$2, key.$3),
-    );
+final recognitionOverlayProvider = FutureProvider.autoDispose
+    .family<({List<Json> heads, Json details}), (String, int, String)>((
+      ref,
+      key,
+    ) async {
+      final store = ref.watch(queueProvider)!.store;
+      return (
+        heads: await store.heads(key.$1, key.$2, key.$3),
+        details: await store.overlayDetails(key.$1, key.$2, key.$3),
+      );
+    });
 final settingsProvider = FutureProvider.autoDispose
     .family<RecognitionOptions, String>(
       (ref, id) => ref.watch(queueProvider)!.store.options(id),

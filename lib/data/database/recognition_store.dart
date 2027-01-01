@@ -455,6 +455,20 @@ WHERE r.workspace_id=? AND r.rowid IN (
         ],
       );
 
+  // The latest attempt may be pending or failed. Fetch the same published
+  // batch as the noteheads, including signs with no following note.
+  Future<Json> overlayDetails(String id, int page, String job) async {
+    final row =
+        await (db.select(db.recognitionPages)..where(
+              (r) =>
+                  r.workspaceId.equals(id) &
+                  r.number.equals(page) &
+                  r.job.equals(job),
+            ))
+            .getSingleOrNull();
+    return jsonDecode(row?.details ?? '{}') as Json;
+  }
+
   Future<List<Json>> heads(String id, int page, String job) async {
     final rows =
         await (db.select(db.notes)..where(

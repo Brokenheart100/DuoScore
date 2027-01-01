@@ -126,6 +126,7 @@ class PageViewport extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller, g = c.geometry;
     final p = context.colors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final w = g.width * c.zoom, h = g.height * c.zoom;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     return RepaintBoundary(
@@ -167,6 +168,27 @@ class PageViewport extends StatelessWidget {
               clipBehavior: Clip.hardEdge,
               children: [
                 Positioned(
+                  left: c.view.origin.x - 12,
+                  top: c.view.origin.y - 6,
+                  width: w + 24,
+                  height: h + 24,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: [
+                          BoxShadow(
+                            color: p.shadow,
+                            blurRadius: dark ? 44 : 34,
+                            spreadRadius: 2,
+                            offset: const Offset(0, 16),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
                   left: c.view.origin.x,
                   top: c.view.origin.y,
                   width: w,
@@ -174,11 +196,14 @@ class PageViewport extends StatelessWidget {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: p.page,
+                      borderRadius: BorderRadius.circular(2),
                       boxShadow: [
                         BoxShadow(
-                          color: p.shadow,
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
+                          color: Colors.black.withValues(
+                            alpha: dark ? .55 : .18,
+                          ),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
                         ),
                       ],
                     ),

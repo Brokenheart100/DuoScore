@@ -54,6 +54,22 @@ dst.save(sys.argv[2], deflate=True)
       progress: (_) {},
       cached: (_) async => null,
     );
+    final boxes = result['clefBoxes'] as List;
+    if (boxes.length != 16) throw StateError('$name expected 16 clefs');
+    for (final top in [65, 250, 435, 620]) {
+      for (final (x, y) in [(47, 12), (47, 95), (333, 99), (455, 94)]) {
+        final inside = boxes.where(
+          (b) =>
+              x >= b[0] &&
+              x <= b[0] + b[2] &&
+              top + y >= b[1] &&
+              top + y <= b[1] + b[3],
+        );
+        if (inside.length != 1) {
+          throw StateError('$name clef at $x, ${top + y}');
+        }
+      }
+    }
     final raw = (result['notes'] as List).cast<Json>();
     if (raster && raw.any((n) => n['pdfClef'] != null)) {
       throw StateError('Unexpected PDF glyph');

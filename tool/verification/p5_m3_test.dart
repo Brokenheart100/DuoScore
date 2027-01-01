@@ -40,6 +40,10 @@ void main() {
     'P5_REPORT',
     defaultValue: 'artifacts/verification/P5',
   );
+  const baseline = String.fromEnvironment(
+    'P4_REPORT',
+    defaultValue: 'artifacts/verification/P4',
+  );
   const rules = LayoutOptions();
   for (final sample in [
     'A1-1',
@@ -73,8 +77,7 @@ void main() {
         final base = layoutNotes(notes, 600, 800);
         if (!real) {
           final frozen = jsonDecode(
-            File('artifacts/verification/P4/baseline/$sample.json')
-                .readAsStringSync(),
+            File('$baseline/baseline/$sample.json').readAsStringSync(),
           );
           expect(jsonDecode(jsonEncode(base)), frozen['marks']);
         }

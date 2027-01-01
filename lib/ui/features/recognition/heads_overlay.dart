@@ -32,9 +32,13 @@ class HeadsOverlay extends ConsumerWidget {
               ?.where((r) => r.number == page)
               .firstOrNull
               ?.active;
-    final heads = active == null
-        ? const <Json>[]
-        : ref.watch(headsProvider((id, page, active))).value ?? const <Json>[];
+    final overlay = active == null
+        ? null
+        : ref.watch(recognitionOverlayProvider((id, page, active))).value;
+    final heads = overlay?.heads ?? const <Json>[];
+    final signs = overlay == null
+        ? const <Rect>[]
+        : clefBounds(overlay.details, heads);
     void inspect(Offset point) {
       final p = view.inverse(Pt(point.dx, point.dy));
       final targets = heads
@@ -86,7 +90,9 @@ class HeadsOverlay extends ConsumerWidget {
       fit: StackFit.expand,
       children: [
         child(inspect),
-        IgnorePointer(child: CustomPaint(painter: _Boxes(view, heads))),
+        IgnorePointer(
+          child: CustomPaint(painter: RecognitionBoxes(view, heads, signs)),
+        ),
       ],
     );
   }
@@ -133,8 +139,9 @@ Rect _rect(Json n) {
 /// app themes instead of following [AppPalette].
 const _onPageTeal = Color(0xff116b60);
 
-class _Boxes extends CustomPainter {
-  _Boxes(this.view, this.heads);
+class RecognitionBoxes extends CustomPainter {
+  RecognitionBoxes(this.view, this.heads, this.signs);
+  final List<Rect> signs;
   final PlaneTransform view;
   final List<Json> heads;
   @override
@@ -151,9 +158,86 @@ class _Boxes extends CustomPainter {
         pen..color = n['pitch'] == null ? Colors.deepOrange : _onPageTeal,
       );
     }
+    pen
+      ..color = const Color(0xff783ac5)
+      ..strokeWidth = 1.75 / view.sx;
+    for (final box in signs) {
+      canvas.drawRect(box.inflate(1.5 / view.sx), pen);
+    }
   }
 
   @override
-  bool shouldRepaint(_Boxes oldDelegate) =>
-      oldDelegate.view != view || oldDelegate.heads != heads;
+  bool shouldRepaint(RecognitionBoxes oldDelegate) =>
+      oldDelegate.view != view ||
+      oldDelegate.heads != heads ||
+      oldDelegate.signs != signs;
+}
+
+/// Engine and raster bounds are stored in page points. Older batches only
+/// saved glyph origins or references from subsequent heads.
+List<Rect> clefBounds(Json details, List<Json> heads) {
+  final result = <Rect>[];
+  void add(Rect box) {
+    if (box.isFinite && !box.isEmpty && !result.any((r) => r.overlaps(box))) {
+      result.add(box);
+    }
+  }
+
+  for (final b in details['clefBoxes'] ?? const []) {
+    if (b case [num x, num y, num w, num h]) {
+      add(
+        Rect.fromLTWH(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble()),
+      );
+    }
+  }
+  final meta = details['meta'];
+  final scale = meta?['scale'];
+  if (scale is! num || scale <= 0) return result;
+  void estimate(String kind, double x, double middle, double s) {
+    if (kind != 'G' && kind != 'F') return;
+    final treble = kind == 'G';
+    add(
+      Rect.fromLTWH(
+        x,
+        middle - (treble ? 3.2 : 2.2) * s,
+        2.8 * s,
+        (treble ? 7 : 3.6) * s,
+      ),
+    );
+  }
+
+  final seen = <(Object?, Object?, num)>{};
+  for (final n in heads) {
+    final spacing = n['spacing'], line = n['line'], y = n['y'];
+    if (spacing is! num || spacing <= 0 || line is! num || y is! num) continue;
+    final s = spacing / scale;
+    final middle = y - line * s / 2;
+    if (details['clefBoxes'] == null) {
+      for (final (field, kind) in [
+        ('visualX', 'visualClef'),
+        ('clefX', 'clef'),
+      ]) {
+        final x = n[field];
+        if (x is num && seen.add((n['system'], n['staff'], x))) {
+          estimate(
+            (n[kind] ?? '').toString().split('_').first,
+            x.toDouble(),
+            middle,
+            s,
+          );
+        }
+      }
+    }
+    // Vector-only signs can occur after the last head on a staff.
+    for (final c in meta['clefs'] ?? const []) {
+      if (c case [String kind, num x, num y]) {
+        final origin = middle + (kind == 'G' ? s : -s);
+        if ((origin - y).abs() <= .32 * s &&
+            seen.add((n['system'], n['staff'], x))) {
+          estimate(kind, x.toDouble(), middle, s);
+        }
+      }
+    }
+  }
+  return result;
 }

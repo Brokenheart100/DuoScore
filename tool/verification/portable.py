@@ -47,13 +47,18 @@ with (out/'production.log').open('wb') as log, subprocess.Popen(
             db=out/'work/workspace.sqlite'
             if db.exists():
                 try:
-                    with closing(sqlite3.connect(db.as_uri()+'?mode=ro',uri=True)) as conn:
+                    # Poll a private snapshot. Even a read-only SQLite connection
+                    # can take a shared lock during the app's first schema creation.
+                    if db.with_name(db.name+'-journal').exists():
+                        continue
+                    with closing(sqlite3.connect(':memory:')) as conn:
+                        conn.deserialize(db.read_bytes())
                         if conn.execute('select count(*) from pages').fetchone()[0]!=3:
                             continue
                     time.sleep(1)
                     if close_own_window(proc):
                         break
-                except sqlite3.OperationalError:
+                except (sqlite3.DatabaseError, OSError):
                     continue
         else:
             raise RuntimeError('PDF did not open')

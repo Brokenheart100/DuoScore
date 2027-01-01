@@ -1,7 +1,7 @@
 import '../recognition.dart';
 
 enum Placement {
-  smart('智能排版'),
+  smart('统一下方，八向避让'),
   below('下方优先'),
   above('上方优先'),
   inside('内侧'),
@@ -29,10 +29,10 @@ class LayoutOptions {
     this.target = 0,
     this.minimum = 5,
     this.gap = .65,
-    this.offset = 2,
+    double? offset,
     this.shrink = true,
     this.flip = true,
-  });
+  }) : offset = offset ?? (preference == Placement.smart ? 10 : 2);
   final Placement preference;
 
   /// Zero selects a size relative to the local staff spacing.

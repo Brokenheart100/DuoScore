@@ -8,5 +8,6 @@
   "language": "语言",
   "languageZh": "简体中文",
   "languageEn": "English",
-  "openSettings": "外观与语言"
+  "openSettings": "外观与语言",
+  "localHint": "偏好仅保存在本机"
 }

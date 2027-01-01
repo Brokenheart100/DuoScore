@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../i18n/translations.g.dart';
 import '../ui/features/editor/reader_model.dart';
 import '../ui/features/editor/reader.dart';
+import '../ui/features/leftbar.dart';
 import '../ui/features/library.dart';
 import '../ui/style.dart';
 import 'app_settings.dart';
@@ -23,6 +24,7 @@ class DuoScore extends ConsumerStatefulWidget {
 
 class _DuoScoreState extends ConsumerState<DuoScore> {
   final navigator = GlobalKey<NavigatorState>();
+  bool barCollapsed = false;
   Future<void> open(String path, {String entry = 'picker'}) => ref
       .read(readerProvider.notifier)
       .open(
@@ -135,6 +137,15 @@ class _DuoScoreState extends ConsumerState<DuoScore> {
           final vm = ref.read(readerProvider.notifier);
           final score = state.score;
           final settings = ref.watch(appSettingsProvider);
+          final windowWidth = MediaQuery.sizeOf(context).width;
+          // Narrow windows force the icon-only rail; only windows wide
+          // enough for the expanded rail plus content can toggle it.
+          final forceCollapsed = windowWidth < 760;
+          final barCollapsedNow = forceCollapsed || barCollapsed;
+          final canToggle = !forceCollapsed && windowWidth >= 900;
+          final barWidth = barCollapsedNow
+              ? AppLeftBar.collapsedWidth
+              : AppLeftBar.expandedWidth;
           return MaterialApp(
             navigatorKey: navigator,
             title: 'DuoScore',
@@ -145,10 +156,10 @@ class _DuoScoreState extends ConsumerState<DuoScore> {
             theme: buildAppTheme(Brightness.light),
             darkTheme: buildAppTheme(Brightness.dark),
             themeMode: settings.themeMode,
+            themeAnimationDuration: const Duration(milliseconds: 260),
+            themeAnimationCurve: Curves.easeOutCubic,
             home: Builder(
               builder: (context) {
-                final c = context.colors;
-                final t = context.t;
                 return CallbackShortcuts(
                   bindings: {
                     const SingleActivator(
@@ -162,59 +173,67 @@ class _DuoScoreState extends ConsumerState<DuoScore> {
                       body: Stack(
                         children: [
                           Positioned.fill(
-                            child: score == null
-                                ? LibraryScreen(onOpen: pick)
-                                : Reader(
-                                    key: ValueKey(score.id),
-                                    score: score,
-                                    onOpen: pick,
-                                    onHome: vm.home,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                AppLeftBar(
+                                  collapsed: barCollapsedNow,
+                                  onToggle: canToggle
+                                      ? () => setState(
+                                          () => barCollapsed = !barCollapsed,
+                                        )
+                                      : null,
+                                  onHome: vm.home,
+                                  onOpen: pick,
+                                  currentName: score?.name,
+                                ),
+                                Expanded(
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 240),
+                                    switchInCurve: Curves.easeOutCubic,
+                                    switchOutCurve: Curves.easeInCubic,
+                                    transitionBuilder: (child, animation) =>
+                                        FadeTransition(
+                                          opacity: animation,
+                                          child: child,
+                                        ),
+                                    child: score == null
+                                        ? LibraryScreen(
+                                            key: const ValueKey('library'),
+                                            onOpen: pick,
+                                          )
+                                        : Reader(
+                                            key: ValueKey(score.id),
+                                            score: score,
+                                            onOpen: pick,
+                                            onHome: vm.home,
+                                          ),
                                   ),
+                                ),
+                              ],
+                            ),
                           ),
                           if (state.busy)
-                            const Positioned(
+                            Positioned(
                               top: 0,
-                              left: 0,
+                              left: barWidth,
                               right: 0,
-                              child: LinearProgressIndicator(minHeight: 3),
+                              child: const ClipRRect(
+                                borderRadius: BorderRadius.vertical(
+                                  bottom: Radius.circular(6),
+                                ),
+                                child: LinearProgressIndicator(minHeight: 3),
+                              ),
                             ),
                           if (state.error case final message?)
                             Positioned(
-                              top: 12,
-                              left: 12,
-                              right: 12,
+                              top: 14,
+                              left: barWidth + 16,
+                              right: 16,
                               child: Center(
-                                child: Material(
-                                  color: c.danger,
-                                  borderRadius: BorderRadius.circular(8),
-                                  elevation: 4,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const SizedBox(width: 16),
-                                      Icon(
-                                        Icons.warning_amber_rounded,
-                                        color: c.onDanger,
-                                        size: 20,
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Flexible(
-                                        child: Text(
-                                          message,
-                                          style: TextStyle(color: c.onDanger),
-                                        ),
-                                      ),
-                                      IconButton(
-                                        onPressed: vm.clearError,
-                                        tooltip: t.app.closeErrorTip,
-                                        icon: Icon(
-                                          Icons.close,
-                                          color: c.onDanger,
-                                          size: 18,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                child: _ErrorBanner(
+                                  message: message,
+                                  onClose: vm.clearError,
                                 ),
                               ),
                             ),
@@ -227,6 +246,62 @@ class _DuoScoreState extends ConsumerState<DuoScore> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Floating, rounded error toast shown above the active screen.
+class _ErrorBanner extends StatelessWidget {
+  const _ErrorBanner({required this.message, required this.onClose});
+  final String message;
+  final VoidCallback onClose;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.t;
+    return Material(
+      color: c.danger,
+      elevation: 8,
+      shadowColor: Colors.black.withValues(alpha: .35),
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.only(left: 14),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline_rounded, color: c.onDanger, size: 20),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  message,
+                  style: TextStyle(
+                    color: c.onDanger,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: onClose,
+              tooltip: t.app.closeErrorTip,
+              icon: Icon(Icons.close_rounded, color: c.onDanger, size: 18),
+              style: IconButton.styleFrom(
+                foregroundColor: c.onDanger,
+                minimumSize: const Size(36, 36),
+                padding: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
       ),
     );
   }
